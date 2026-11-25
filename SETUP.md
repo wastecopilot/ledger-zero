@@ -30,7 +30,7 @@ VITE_FIREBASE_APP_ID=...             # appId
 ## 3. App Check (required for AI Logic)
 
 1. Run `npm install` then `npm run dev` and open <http://localhost:5173>.
-2. Open the browser console (F12). Because no token is set yet, App Check prints a line like `App Check debug token: xxxxxxxx-xxxx-...`. Copy the token.
+2. Open the browser console (F12). In dev, App Check starts when the page loads and prints `App Check debug token: xxxxxxxx-...` (leave `VITE_APPCHECK_DEBUG_TOKEN` empty the first time). Copy that token. If a warning appears instead, it shows the real error.
 3. In the Firebase console go to **Build > App Check > Apps**, select your web app, open the menu (three dots) > **Manage debug tokens** > **Add debug token**, paste it, and save.
 4. Put it in `.env.local`:
 

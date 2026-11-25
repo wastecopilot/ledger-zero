@@ -1,5 +1,5 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type AI, type GenerativeModel } from 'firebase/ai';
 import { appCheckDebugToken, configStatus, firebaseConfig, recaptchaSiteKey } from './env';
 
@@ -8,15 +8,17 @@ export const DEFAULT_CLOUD_MODEL = 'gemini-3.5-flash-lite';
 
 let app: FirebaseApp | null = null;
 let ai: AI | null = null;
+let appCheck: AppCheck | null = null;
 
 export function getFirebase(): { app: FirebaseApp; ai: AI } {
   if (!configStatus().ok) throw new Error('Firebase keys missing, see SETUP.md');
   if (!app) {
     app = initializeApp(firebaseConfig as Record<string, string>);
-    // App Check: debug provider when a debug token is set (or in dev, where the SDK prints one), otherwise reCAPTCHA Enterprise.
-    if (appCheckDebugToken) (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = appCheckDebugToken;
-    else if (import.meta.env.DEV && !recaptchaSiteKey) (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-    initializeAppCheck(app, {
+    // App Check: in dev always use the debug provider. Empty/"true" token => Firebase generates and prints one.
+    const dev = import.meta.env.DEV;
+    const real = appCheckDebugToken && appCheckDebugToken.toLowerCase() !== 'true' ? appCheckDebugToken : undefined;
+    if (dev || real) (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = real ?? true;
+    appCheck = initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey ?? 'debug-mode-no-site-key'),
       isTokenAutoRefreshEnabled: true,
     });
@@ -61,4 +63,16 @@ export function getCloudModel(modelName: string, systemInstruction: string, resp
       generationConfig: { responseMimeType: 'application/json', responseSchema },
     },
   });
+}
+
+/** Initialise Firebase + App Check at page load and request one token so the debug token prints right away. */
+export async function initAppCheckAtStart(): Promise<void> {
+  if (!configStatus().ok) return;
+  try {
+    getFirebase();
+    if (import.meta.env.DEV) console.info('App Check: register the debug token printed above in Firebase console > App Check > Apps > Manage debug tokens, then put it in .env.local as VITE_APPCHECK_DEBUG_TOKEN');
+    await getToken(appCheck!);
+  } catch (e) {
+    console.warn('App Check getToken failed:', e instanceof Error ? e.message : String(e));
+  }
 }
