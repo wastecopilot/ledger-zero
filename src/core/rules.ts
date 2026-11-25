@@ -1,0 +1,35 @@
+import type { Category } from './categories';
+
+const R: Array<[RegExp, Category]> = [
+  [/\b(ZELLE|VENMO|CASH APP|CASHAPP|XFER|TRANSFER|AUTOPAY|CREDIT CARD PAYMENT|CARD PAYMENT|PAYMENT THANK)\b/, 'Transfers'],
+  [/\b(PAYROLL|DIRECT DEP|SALARY|INTEREST PAID|REFUND|TAX REF)\b/, 'Income'],
+  [/\b(NETFLIX|SPOTIFY|HULU|DISNEY\s?PLUS|HBO|APPLE\.COM\/BILL|ICLOUD|ADOBE|DROPBOX|AUDIBLE|NYT|NYTIMES|NEW YORK TIMES|PATREON|YOUTUBE PREMIUM|CHATGPT|OPENAI|MICROSOFT 365|GOOGLE ONE|PARAMOUNT|PEACOCK)\b/, 'Subscriptions'],
+  [/\b(RENT|MORTGAGE|APTS?|APARTMENTS?|PROPERTY MGMT|HOA|LANDLORD)\b/, 'Housing'],
+  [/\b(ELECTRIC|POWER (&|AND) LIGHT|WATER|GAS CO|INTERNET|COMCAST|XFINITY|SPECTRUM|VERIZON|AT&T|T-MOBILE|TMOBILE|QUICKLINK|SEWER|WASTE)\b/, 'Utilities'],
+  [/\b(TRADER JOES?|WHOLE FOODS|KROGER|SAFEWAY|ALDI|PUBLIX|WEGMANS|COSTCO|SPROUTS|GROCERY|MARKET BASKET|FOOD LION)\b/, 'Groceries'],
+  [/\b(STARBUCKS|CHIPOTLE|MCDONALDS?|DOORDASH|UBER EATS|GRUBHUB|PIZZA|CAFE|COFFEE|DINER|RESTAURANT|BURGER|TACO|SUSHI|SUBWAY|PANERA|DUNKIN|BAKERY|GRILL|KITCHEN)\b/, 'Dining'],
+  [/\b(UBER EATS)\b/, 'Dining'],
+  [/\b(SHELL|CHEVRON|EXXON|BP|MOBIL|UBER|LYFT|METRO TRANSIT|TRANSIT|PARKING|TOLL|FUEL|GAS STATION|CITIBIKE)\b/, 'Transport'],
+  [/\b(AIRLINES?|DELTA|UNITED AIR|SOUTHWEST|AIRBNB|HOTEL|MARRIOTT|HILTON|EXPEDIA|BOOKING\.COM|AMTRAK)\b/, 'Travel'],
+  [/\b(CVS|WALGREENS|PHARMACY|DENTAL|DENTIST|CLINIC|MEDICAL|HOSPITAL|OPTOMETRY|PLANET FITNESS|GYM|FITNESS|YMCA|DOCTOR)\b/, 'Health'],
+  [/\b(AMC|CINEMA|THEATER|THEATRE|STEAM|TICKETMASTER|PLAYSTATION|NINTENDO|XBOX|BOWLING|CONCERT|MUSEUM)\b/, 'Entertainment'],
+  [/\b(AMAZON|AMZN|TARGET|WALMART|BEST BUY|IKEA|HOME DEPOT|LOWES|NIKE|ETSY|EBAY|MACYS?|NORDSTROM|OLD NAVY|APPLE STORE)\b/, 'Shopping'],
+  [/\b(FEE|OVERDRAFT|ATM|INTEREST CHARGE|LATE CHARGE|SERVICE CHARGE)\b/, 'Fees'],
+];
+
+/**
+ * Returns a category for obvious merchants, or null when the on-device AI should decide.
+ * Positive amounts are Income unless a rule says Transfer.
+ */
+export function ruleCategory(merchant: string, amount: number): Category | null {
+  const m = merchant.toUpperCase();
+  if (amount > 0) {
+    for (const [re, cat] of R) if (cat === 'Transfers' && re.test(m)) return 'Transfers';
+    return 'Income';
+  }
+  for (const [re, cat] of R) {
+    if (cat === 'Income') continue;
+    if (re.test(m)) return cat;
+  }
+  return null;
+}

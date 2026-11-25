@@ -1,0 +1,103 @@
+import { CATEGORIES, type Category } from './categories';
+import type { Summary } from './aggregate';
+
+export interface Goal { monthlySavingsTarget: number | null; purchase: { amount: number; month: string } | null }
+export interface CloudPacket {
+  v: 1;
+  monthCount: number;
+  avgMonthlyIncome: number;
+  avgMonthlySpend: number;
+  savingsRatePct: number;
+  categoryMonthlyAvg: Partial<Record<Category, number>>;
+  monthly: { month: string; spend: number; income: number }[];
+  subscriptions: { count: number; monthlyTotal: number };
+  goal: Goal;
+  question?: string;
+}
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export function buildPacket(s: Summary, goal: Goal, question?: string): CloudPacket {
+  const n = Math.max(1, s.months.length);
+  const categoryMonthlyAvg: Partial<Record<Category, number>> = {};
+  for (const c of CATEGORIES) if (s.byCategory[c] > 0 && c !== 'Income' && c !== 'Transfers') categoryMonthlyAvg[c] = r2(s.byCategory[c] / n);
+  const q = question?.trim();
+  return {
+    v: 1, monthCount: s.months.length,
+    avgMonthlyIncome: r2(s.totalIncome / n), avgMonthlySpend: r2(s.totalSpend / n), savingsRatePct: r2(s.savingsRate),
+    categoryMonthlyAvg,
+    monthly: s.monthly.map((m) => ({ month: m.month, spend: m.spend, income: m.income })),
+    subscriptions: { count: s.subscriptionCount, monthlyTotal: s.subscriptionMonthly },
+    goal: {
+      monthlySavingsTarget: goal.monthlySavingsTarget == null ? null : r2(goal.monthlySavingsTarget),
+      purchase: goal.purchase ? { amount: r2(goal.purchase.amount), month: goal.purchase.month } : null,
+    },
+    ...(q ? { question: q } : {}),
+  };
+}
+
+export class PayloadGuardError extends Error { constructor(msg: string) { super(msg); this.name = 'PayloadGuardError'; } }
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const fail = (m: string): never => { throw new PayloadGuardError(`Blocked before sending: ${m}`); };
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && Math.round(x * 100) / 100 === x && Math.abs(x) < 1e9;
+const isCount = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 100000;
+const exactKeys = (o: object, allowed: string[], where: string, optional: string[] = []) => {
+  for (const k of Object.keys(o)) if (!allowed.includes(k) && !optional.includes(k)) fail(`unexpected field "${k}" in ${where}`);
+  for (const k of allowed) if (!(k in o)) fail(`missing field "${k}" in ${where}`);
+};
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The single gate every outbound cloud payload passes through.
+ * Whitelist only: fixed category names, rounded numbers, YYYY-MM labels, counts, goal numbers,
+ * and one optional short user question (no long digit runs, no merchant names from the loaded file).
+ */
+export function validatePacket(p: unknown, merchants: string[] = []): CloudPacket {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return fail('payload is not an object');
+  const o = p as Record<string, unknown>;
+  exactKeys(o, ['v', 'monthCount', 'avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct', 'categoryMonthlyAvg', 'monthly', 'subscriptions', 'goal'], 'packet', ['question']);
+  if (o.v !== 1) fail('bad version');
+  if (!isCount(o.monthCount)) fail('monthCount');
+  for (const k of ['avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct']) if (!isNum(o[k])) fail(`${k} must be a rounded number`);
+  const cats = o.categoryMonthlyAvg as Record<string, unknown>;
+  if (!cats || typeof cats !== 'object' || Array.isArray(cats)) fail('categoryMonthlyAvg');
+  for (const [k, v] of Object.entries(cats)) {
+    if (!(CATEGORIES as readonly string[]).includes(k)) fail(`category "${k}" is not in the fixed list`);
+    if (!isNum(v)) fail(`category amount for ${k}`);
+  }
+  if (!Array.isArray(o.monthly) || o.monthly.length > 60) fail('monthly');
+  for (const m of o.monthly as Record<string, unknown>[]) {
+    if (!m || typeof m !== 'object') fail('monthly row');
+    exactKeys(m, ['month', 'spend', 'income'], 'monthly row');
+    if (typeof m.month !== 'string' || !MONTH.test(m.month)) fail('month label must be YYYY-MM');
+    if (!isNum(m.spend) || !isNum(m.income)) fail('monthly numbers');
+  }
+  const subs = o.subscriptions as Record<string, unknown>;
+  if (!subs || typeof subs !== 'object') fail('subscriptions');
+  exactKeys(subs, ['count', 'monthlyTotal'], 'subscriptions');
+  if (!isCount(subs.count) || !isNum(subs.monthlyTotal)) fail('subscription numbers');
+  const goal = o.goal as Record<string, unknown>;
+  if (!goal || typeof goal !== 'object') fail('goal');
+  exactKeys(goal, ['monthlySavingsTarget', 'purchase'], 'goal');
+  if (goal.monthlySavingsTarget !== null && !isNum(goal.monthlySavingsTarget)) fail('savings target');
+  if (goal.purchase !== null) {
+    const pu = goal.purchase as Record<string, unknown>;
+    if (!pu || typeof pu !== 'object') fail('purchase');
+    exactKeys(pu, ['amount', 'month'], 'purchase');
+    if (!isNum(pu.amount) || typeof pu.month !== 'string' || !MONTH.test(pu.month)) fail('purchase values');
+  }
+  if ('question' in o && o.question !== undefined) {
+    const q = o.question;
+    if (typeof q !== 'string' || q.length === 0) return fail('question must be a non-empty string');
+    if (q.length > 300) fail('question is longer than 300 characters');
+    if (/\d{8,}/.test(q)) fail('question contains a long number (looks like an account or card number)');
+    const lower = q.toLowerCase();
+    for (const m of merchants) {
+      const ml = m.trim().toLowerCase();
+      if (ml.length < 3) continue;
+      if (new RegExp(`(^|[^a-z0-9])${esc(ml)}($|[^a-z0-9])`).test(lower)) fail('question mentions a merchant from your statement');
+    }
+  }
+  return p as CloudPacket;
+}
+
+export const packetBytes = (p: unknown) => new TextEncoder().encode(JSON.stringify(p)).length;
