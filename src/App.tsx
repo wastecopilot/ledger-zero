@@ -1,55 +1,50 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
+import { Compass } from 'lucide-react';
 import { configStatus } from './ai/env';
-import { Dashboard } from './ui/Dashboard';
-import { Lab } from './ui/Lab';
-import { Landing, Sorting } from './ui/Landing';
-import { Link, Notice, SetupNotice } from './ui/common';
-import { PrivacyMeter, RoutingDrawer } from './ui/PrivacyMeter';
+import { Link, Logo, SiteFooter, usePath } from './ui/common';
+import { LandingPage } from './ui/LandingPage';
+import { UnderTheHood } from './ui/UnderTheHood';
+import { Workspace } from './ui/Workspace';
 import { useDevice } from './ui/useDevice';
 import { useLedger } from './ui/useLedger';
 
+const TITLES: Record<string, string> = {
+  '/': 'Ledger Zero: an AI money coach that never sees your transactions',
+  '/app': 'Your statement · Ledger Zero',
+  '/under-the-hood': 'Under the hood · Ledger Zero',
+};
+
 export default function App() {
-  const [path, setPath] = useState(window.location.pathname);
-  const [logOpen, setLogOpen] = useState(false);
-  const cfg = configStatus();
-  const aiConfigured = cfg.ok;
+  const path = usePath();
+  const aiConfigured = configStatus().ok;
   const device = useDevice(aiConfigured);
   const ledger = useLedger();
-
-  useEffect(() => {
-    const h = () => setPath(window.location.pathname);
-    window.addEventListener('popstate', h); return () => window.removeEventListener('popstate', h);
-  }, []);
-
-  const lab = path.replace(/\/$/, '') === '/lab';
-  const showMeter = !lab && (ledger.stage === 'sorting' || ledger.stage === 'dashboard');
+  const route = path === '/lab' ? '/under-the-hood' : path;
+  useEffect(() => { document.title = TITLES[route] ?? 'Page not found · Ledger Zero'; }, [route]);
 
   return (
     <MotionConfig reducedMotion="user">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">Skip to content</a>
-      <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="display flex items-center gap-2 text-xl font-semibold"><span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white">0</span>Ledger Zero</Link>
-          <nav aria-label="Main" className="flex gap-4 text-sm font-semibold"><Link to="/" className="hover:text-accent">Coach</Link><Link to="/lab" className="hover:text-accent">Lab</Link></nav>
-        </div>
-      </header>
-      {showMeter && <PrivacyMeter ledger={ledger} onOpenLog={() => setLogOpen(true)} />}
-      <main id="main">
-        <div className="mx-auto max-w-5xl space-y-3 px-6 pt-4">
-          <SetupNotice status={cfg} />
-          {device.info?.status === 'unsupported' && (
-            <Notice tone="warn" title="Built-in browser AI not available here">{device.info.detail} Sorting falls back to rules only. Still nothing is uploaded.</Notice>
-          )}
-        </div>
-        {lab ? <Lab device={device} aiConfigured={aiConfigured} /> : (
-          ledger.stage === 'sorting' ? <Sorting ledger={ledger} /> :
-          ledger.stage === 'dashboard' ? <Dashboard ledger={ledger} aiConfigured={aiConfigured} /> :
-          <Landing ledger={ledger} device={device} aiConfigured={aiConfigured} />
-        )}
-      </main>
-      <RoutingDrawer open={logOpen} onClose={() => setLogOpen(false)} />
-      <footer className="mt-12 border-t border-line py-6 text-center text-xs text-muted">Not financial advice. Ledger Zero runs in your browser; your transactions never leave it. Apache-2.0.</footer>
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:p-3 focus:shadow">Skip to content</a>
+      {route === '/' ? <LandingPage ledger={ledger} />
+        : route === '/app' ? <Workspace ledger={ledger} device={device} aiConfigured={aiConfigured} />
+        : route === '/under-the-hood' ? <UnderTheHood ledger={ledger} device={device} aiConfigured={aiConfigured} />
+        : <NotFound />}
     </MotionConfig>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="wrap flex h-16 items-center"><Logo /></header>
+      <main id="main" className="wrap flex flex-1 flex-col items-center justify-center py-24 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-warm-soft text-warm" aria-hidden><Compass size={28} /></span>
+        <h1 className="display mt-5 text-4xl">This page wandered off</h1>
+        <p className="mt-2 text-muted">The page you're looking for doesn't exist.</p>
+        <div className="mt-6 flex gap-3"><Link to="/" className="btn btn-ghost">Home</Link><Link to="/app" className="btn btn-primary">Open the app</Link></div>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

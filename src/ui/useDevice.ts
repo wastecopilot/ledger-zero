@@ -4,7 +4,9 @@ import { friendlyError } from '../ai/errors';
 
 export interface DeviceState {
   info: DeviceInfo | null; progress: number | null; preparing: boolean; error: string | null;
-  check: () => Promise<void>; prepare: () => Promise<void>;
+  check: () => Promise<DeviceInfo>;
+  /** Must be called from a click handler (no await before it). Resolves true when the model is ready. */
+  prepare: () => Promise<boolean>;
 }
 
 export function useDevice(aiConfigured: boolean): DeviceState {
@@ -13,12 +15,11 @@ export function useDevice(aiConfigured: boolean): DeviceState {
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const check = useCallback(async () => { setInfo(await checkDevice()); }, []);
+  const check = useCallback(async () => { const i = await checkDevice(); setInfo(i); return i; }, []);
   useEffect(() => { void check(); }, [check]);
 
-  // Called from a click handler only.
   const prepare = useCallback(async () => {
-    if (!aiConfigured) { setError('Firebase keys missing, see SETUP.md'); return; }
+    if (!aiConfigured) { setError('Firebase keys missing, see SETUP.md'); return false; }
     setPreparing(true); setError(null); setProgress(0);
     try {
       await prepareDevice((f) => setProgress(f));
@@ -27,8 +28,8 @@ export function useDevice(aiConfigured: boolean): DeviceState {
       setError(friendlyError(e));
     } finally {
       setPreparing(false);
-      await check();
     }
+    return (await check()).status === 'ready';
   }, [aiConfigured, check]);
 
   return { info, progress, preparing, error, check, prepare };

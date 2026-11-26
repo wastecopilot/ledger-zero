@@ -15,9 +15,17 @@ Drop a bank statement: a CSV or a text-based PDF (password-protected PDFs work t
 
 1. `npm install`
 2. Add your Firebase keys to `.env.local` (see [SETUP.md](SETUP.md)).
-3. `npm run dev`, open <http://localhost:5173/lab> in desktop Chrome 139+, click **Prepare on-device AI**, then **Run self-test**.
-4. On the home page click **Use a sample statement file** (a synthetic CSV, processed like any upload) and watch the Privacy Meter: transactions uploaded stays at 0.
-5. Click **Send these totals to Gemini**. Inspect the exact packet first: about half a kilobyte of totals, plus fixed instructions that contain nothing about you ("Show the exact full request" prints all of it). Then check the Network tab: no transaction data in any request.
+3. `npm run dev`, then open <http://localhost:5173/under-the-hood> in desktop Chrome 139+. This page has the hybrid proof: click **Prepare on-device AI**, then **Run self-test**, and see the routing log, privacy counters, config/App Check status and the exact request viewer. (`/lab` redirects here.)
+4. Open <http://localhost:5173/app>, click **Try a sample file** (a synthetic CSV, processed like any upload), then **Analyze my statement**. The "Private · nothing uploaded" chip shows live counters; transactions uploaded stays at 0.
+5. Click **Get my savings plan**. "See exactly what" shows the request first: about half a kilobyte of totals, plus fixed instructions that contain nothing about you. Then check the Network tab: no transaction data in any request.
+
+## Pages
+
+| Route | What it is |
+|---|---|
+| `/` | Product landing page: how it works, privacy, FAQ |
+| `/app` | The workspace: upload, review, analyse, dashboard, savings plan |
+| `/under-the-hood` (alias `/lab`) | Proof for judges: hybrid routing diagram, routing log, counters, self-test lab, request viewer, device and Firebase status |
 
 ## Hardware (on-device model)
 
@@ -30,6 +38,7 @@ About 22 GB free disk, and either a GPU with more than 4 GB VRAM or 16 GB RAM wi
 | `VITE_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_STORAGE_BUCKET`, `_MESSAGING_SENDER_ID`, `_APP_ID` | Firebase web config |
 | `VITE_APPCHECK_DEBUG_TOKEN` | Dev only: App Check debug token |
 | `VITE_RECAPTCHA_SITE_KEY` | Hosted: reCAPTCHA Enterprise key for App Check |
+| `VITE_REPO_URL` | Optional: repository link shown in the footer |
 
 Missing keys show a setup screen; local analytics and rules sorting still work.
 
