@@ -27,7 +27,8 @@ export async function runLocal<T>(step: string, prompt: string, jsonSchema: obje
   const src = toRanOn(result.response.inferenceSource);
   if (src !== 'on_device') throw new Error('Refusing result: the call did not report running on this device.');
   const data = validate(parseJson(result.response.text()));
-  appendLog({ step, ranOn: 'on_device', latencyMs, bytesOut: 0, dataBytes: 0 });
+  appendLog({ step, ranOn: 'on_device', latencyMs, bytesOut: 0, dataBytes: 0, kind: 'call' });
+  console.info(`[Ledger Zero] ${step} (one prompt; includes the SDK's session create): ${latencyMs} ms (on this laptop, 0 bytes sent)`);
   return { data, inferenceSource: 'on_device', latencyMs, bytesOut: 0, dataBytes: 0, fixedBytes: 0 };
 }
 
@@ -60,6 +61,6 @@ export async function runCloud<T>(req: CloudRequest & { packet: CloudPacket; mer
   const src = toRanOn(result.response.inferenceSource);
   const data = req.validate(parseJson(result.response.text()));
   const ranOn: RanOn = src === 'unknown' ? 'in_cloud' : src;
-  appendLog({ step: req.step, ranOn, latencyMs, bytesOut: parts.totalBytes, dataBytes: parts.dataBytes });
+  appendLog({ step: req.step, ranOn, latencyMs, bytesOut: parts.totalBytes, dataBytes: parts.dataBytes, kind: 'call' });
   return { data, inferenceSource: ranOn, latencyMs, bytesOut: parts.totalBytes, dataBytes: parts.dataBytes, fixedBytes: parts.fixedBytes };
 }

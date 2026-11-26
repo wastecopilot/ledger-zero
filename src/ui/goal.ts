@@ -1,17 +1,37 @@
 import type { Goal } from '../core/packet';
 
-/** Parses an optional money field. Empty means "not given" (placeholders are never values). */
-export function parseOptionalAmount(s: string): number | null {
-  const t = s.replace(/[$₹€£,\s]/g, '');
-  if (!t) return null;
-  const n = parseFloat(t);
-  return Number.isFinite(n) && n > 0 ? n : null;
+const MAX_DIGITS = 9;
+
+/** Keeps digits only (typed or pasted), drops leading zeros, max 9 digits. */
+export const digitsOnly = (raw: string) => raw.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, MAX_DIGITS);
+
+/** What an amount field shows while typing: digits with thousands grouping in the user's locale. */
+export function formatAmountInput(raw: string, locale?: string): string {
+  const d = digitsOnly(raw);
+  return d ? new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Number(d)) : '';
 }
 
-/** Builds the goal from the three optional form fields; anything empty or incomplete is left out. */
-export function goalFromInputs(target: string, amount: string, month: string): Goal {
+/** Parses an optional whole-number amount field. Empty means "not given" (placeholders are never values). */
+export function parseOptionalAmount(s: string): number | null {
+  const d = digitsOnly(s);
+  if (!d) return null;
+  const n = Number(d);
+  return n > 0 ? n : null;
+}
+
+/** Month choices: this month up to 24 months ahead. */
+export function monthWindow(now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth() + 1;
+  const years = [y, y + 1, y + 2];
+  const monthsFor = (year: number) => Array.from({ length: 12 }, (_, i) => i + 1).filter((mm) => (year === y ? mm >= m : year === y + 2 ? mm <= m : true));
+  return { years, monthsFor };
+}
+export const toYm = (year: string, month: string) => (year && month ? `${year}-${month.padStart(2, '0')}` : '');
+
+/** Builds the goal from the optional form fields; anything empty or incomplete is left out. */
+export function goalFromInputs(target: string, amount: string, ym: string): Goal {
   const a = parseOptionalAmount(amount);
-  const m = month.trim();
+  const m = ym.trim();
   return {
     monthlySavingsTarget: parseOptionalAmount(target),
     purchase: a != null && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? { amount: a, month: m } : null,

@@ -65,7 +65,7 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
       </div>
 
       {!ledger.usedAI && (ledger.stats?.unsorted ?? 0) > 0 && <Notice tone="info" title="Basic mode">We sorted what we could with built-in rules. Anything we weren't sure about is under "Other". Change a category with one click and we'll remember it on this laptop.</Notice>}
-      {ledger.aiError && <Notice tone="warn" title="The private AI stopped partway">Some transactions are under "Other". You can fix them in the table below. Nothing was shared.</Notice>}
+      {ledger.aiError && <Notice tone="warn" title={ledger.aiError === 'Skipped by you' ? 'You skipped the rest of the sorting' : 'The private AI stopped partway'}>Some transactions are under "Other". You can fix them in the table below. Nothing was shared.</Notice>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi icon={ArrowDownRight} label="Spent" value={money(s.totalSpend)} sub={`${money(perMonth(s, s.totalSpend))} per 30 days`} />

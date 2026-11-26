@@ -32,12 +32,23 @@ const ON_DEVICE_OPTIONS = {
   expectedOutputs: [{ type: 'text' as const, languages: ['en'] }],
 };
 
+import { CATEGORIES } from '../core/categories';
+
+/** Structured output for sorting: one item per merchant index with a category from the fixed enum. */
+export const SORT_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: { type: 'array', items: { type: 'object', properties: { i: { type: 'integer' }, category: { type: 'string', enum: [...CATEGORIES] } }, required: ['i', 'category'] } },
+  },
+  required: ['items'],
+};
+
 const localCache = new Map<string, GenerativeModel>();
 /**
  * On-device model. ONLY_ON_DEVICE throws instead of falling back to the cloud.
  * `schema` (JSON Schema) becomes the Prompt API responseConstraint for structured output.
  */
-export function getLocalModel(schema?: object): GenerativeModel {
+export function getLocalModel(schema: object = SORT_SCHEMA): GenerativeModel {
   const key = schema ? JSON.stringify(schema) : '';
   let m = localCache.get(key);
   if (!m) {

@@ -18,6 +18,12 @@ describe('displayName', () => {
     ['CVS/PHARMACY', 'CVS/Pharmacy'],
     ['IRCTC', 'IRCTC'],
     ['NEFT CR-ACME TECH PVT LTD-SALARY', 'Acme Tech Pvt Ltd'],
+    ['OPENAI LLC', 'OpenAI'],
+    ['NETFLIX COM', 'Netflix'],
+    ['NETFLIX.COM', 'Netflix'],
+    ['BIGBASKET (bigbasket)', 'BigBasket'],
+    ['ACME TECH PVT LTD', 'Acme Tech Pvt Ltd'],
+    ['STRIPE INC', 'Stripe'],
   ])('%s -> %s', (m, d) => expect(displayName(m)).toBe(d));
   it('normaliser extracts the NEFT/IMPS/RTGS counterparty', () => {
     expect(normalizeMerchant('NEFT CR-ACME TECH PVT LTD-SALARY')).toBe('ACME TECH PVT LTD');

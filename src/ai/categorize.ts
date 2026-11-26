@@ -2,21 +2,8 @@ import { CATEGORIES, isCategory, type Category, type RawTxn, type Txn } from '..
 import { prepareTxns, unresolvedMerchants } from '../core/pipeline';
 import { loadCache, saveAi, saveUser } from '../data/db';
 import { runLocal } from './run';
+import { SORT_SCHEMA } from './firebase';
 
-const SCHEMA = {
-  type: 'object',
-  properties: {
-    items: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: { i: { type: 'integer' }, category: { type: 'string', enum: [...CATEGORIES] } },
-        required: ['i', 'category'],
-      },
-    },
-  },
-  required: ['items'],
-};
 
 function buildPrompt(merchants: string[]): string {
   return [
@@ -30,7 +17,7 @@ function buildPrompt(merchants: string[]): string {
 
 /** Sort one batch on-device. Returns validated categories by index; throws if nothing valid came back. */
 async function classifyBatch(step: string, merchants: string[]): Promise<{ cats: Map<number, Category>; latencyMs: number }> {
-  const r = await runLocal(step, buildPrompt(merchants), SCHEMA, (raw) => {
+  const r = await runLocal(step, buildPrompt(merchants), SORT_SCHEMA, (raw) => {
     const items = (raw as { items?: unknown })?.items;
     if (!Array.isArray(items)) throw new Error('Model reply had no items array');
     const cats = new Map<number, Category>();
@@ -52,8 +39,8 @@ export interface AiRunStats { done: number; total: number; failed: number }
  */
 export async function classifyMerchants(
   merchants: string[], onProgress: (s: AiRunStats) => void,
-  opts: { batchSize?: number; step?: string; onBatch?: (batch: string[], cats: Map<number, Category>, latencyMs: number) => void } = {},
-): Promise<{ result: Map<string, Category>; failed: number; failedMerchants: Set<string>; fatal?: string }> {
+  opts: { batchSize?: number; step?: string; signal?: AbortSignal; onBatch?: (batch: string[], cats: Map<number, Category>, latencyMs: number) => void } = {},
+): Promise<{ result: Map<string, Category>; failed: number; failedMerchants: Set<string>; fatal?: string; skipped?: boolean }> {
   const result = new Map<string, Category>();
   const step = opts.step ?? 'sort merchants';
   const stats = { done: 0, total: merchants.length, failed: 0 };
@@ -61,17 +48,23 @@ export async function classifyMerchants(
   const failedMerchants = new Set<string>();
   let fatal: string | undefined;
   const queue: string[][] = [];
-  const size = opts.batchSize ?? 20;
+  // As few prompts as possible: ~40 short merchant names stay well under the on-device prompt budget.
+  const size = opts.batchSize ?? 40;
+  let skipped = false;
+  const abort = opts.signal ? new Promise<never>((_, rej) => opts.signal!.addEventListener('abort', () => rej(new Error('Skipped by you')), { once: true })) : null;
+  abort?.catch(() => {});
   for (let i = 0; i < merchants.length; i += size) queue.push(merchants.slice(i, i + size));
   while (queue.length && !fatal) {
+    if (opts.signal?.aborted) { skipped = true; break; }
     const batch = queue.shift()!;
     try {
-      const { cats, latencyMs } = await classifyBatch(step, batch);
+      const { cats, latencyMs } = await (abort ? Promise.race([classifyBatch(step, batch), abort]) : classifyBatch(step, batch));
       batch.forEach((m, i) => result.set(m, cats.get(i) ?? 'Other'));
       stats.done += batch.length;
       singleFailures = 0;
       opts.onBatch?.(batch, cats, latencyMs);
     } catch (e) {
+      if (opts.signal?.aborted) { skipped = true; break; }
       const msg = e instanceof Error ? e.message : String(e);
       if (FATAL.test(msg) && !/valid categories|items array|JSON/i.test(msg)) { fatal = msg; break; }
       if (batch.length > 1) {
@@ -84,7 +77,7 @@ export async function classifyMerchants(
     }
     onProgress({ ...stats });
   }
-  return { result, failed: stats.failed, failedMerchants, fatal };
+  return { result, failed: stats.failed, failedMerchants, fatal, skipped };
 }
 
 /** ai = rows sorted by on-device calls in this run (each call is in the routing log); cache = rows remembered from earlier runs. */
@@ -103,7 +96,7 @@ export const countStats = (txns: Txn[]): SortStats => ({
  * With useAI=false (on-device AI unavailable) the rest stay "Other": rules-only, nothing is uploaded.
  */
 export async function categorizeTxns(
-  raw: RawTxn[], useAI: boolean, onProgress: (s: AiRunStats) => void,
+  raw: RawTxn[], useAI: boolean, onProgress: (s: AiRunStats) => void, opts: { signal?: AbortSignal } = {},
 ): Promise<{ txns: Txn[]; stats: SortStats; aiError?: string }> {
   const txns = prepareTxns(raw);
   const cache = await loadCache();
@@ -117,8 +110,8 @@ export async function categorizeTxns(
   const todo = unresolvedMerchants(txns);
   if (todo.length && useAI) {
     onProgress({ done: 0, total: todo.length, failed: 0 });
-    const { result, fatal } = await classifyMerchants(todo, onProgress, { step: 'sort merchants' });
-    aiError = fatal;
+    const { result, fatal, skipped } = await classifyMerchants(todo, onProgress, { step: 'sort merchants', signal: opts.signal });
+    aiError = fatal ?? (skipped ? 'Skipped by you' : undefined);
     const toSave: [string, Category][] = [];
     for (const t of txns) {
       if (t.source !== 'default') continue;

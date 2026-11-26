@@ -12,6 +12,7 @@ vi.mock('./firebase', () => ({
   getCloudModel: () => { throw new Error('cloud must not be used'); },
   getFirebase: () => { throw new Error('not used'); },
   DEFAULT_CLOUD_MODEL: 'test-model',
+  SORT_SCHEMA: {},
 }));
 
 import { categorizeTxns } from './categorize';

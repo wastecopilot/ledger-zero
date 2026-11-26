@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, ChevronDown, Eye, FileText, Lock, ShieldCheck, Sparkles, Trash2, TriangleAlert, Upload, Wrench } from 'lucide-react';
 import { logTotals } from '../ai/routingLog';
+import { warmUp } from '../ai/device';
 import { PLAN_REQUEST } from '../ai/coach';
 import { CURRENCIES, type ColumnMapping, type Currency, type DateOrder } from '../core/csv';
 import { buildPacket } from '../core/packet';
@@ -42,12 +44,12 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
       setBasicReason(!aiConfigured ? "Private AI isn't switched on for this copy yet, so we used basic mode." : 'Private AI needs Chrome on a desktop computer, so we used basic mode.');
       return ledger.startSort(false);
     }
-    if (st === 'ready') { setBasicReason(null); return ledger.startSort(true); }
+    if (st === 'ready') { setBasicReason(null); return ledger.startSort(true, warmUp); }
     setDownloading(true);
     const ready = await device.prepare();
     setDownloading(false);
     setBasicReason(ready ? null : "The private AI couldn't finish setting up, so we used basic mode.");
-    return ledger.startSort(ready);
+    return ledger.startSort(ready, ready ? warmUp : undefined);
   }
 
   return (
@@ -97,6 +99,7 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
 function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [forgotToast, setForgotToast] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const t = logTotals(useLog());
   useEffect(() => {
@@ -114,6 +117,7 @@ function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: (
   ];
   async function forget() {
     await clearCache(); clearUiStore(); ledger.reset(); clearSessionData(); setConfirm(false); setOpen(false);
+    setForgotToast(true); setTimeout(() => setForgotToast(false), 4000);
   }
   return (
     <div ref={ref} className="relative">
@@ -130,16 +134,20 @@ function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: (
             </dl>
             <div className="mt-4 space-y-2">
               <button className="btn btn-ghost btn-sm w-full" onClick={() => { setOpen(false); onShowShared(); }}><Eye size={15} /> See exactly what was shared</button>
-              <button className="btn btn-ghost btn-sm w-full text-danger" onClick={() => setConfirm(true)}><Trash2 size={15} /> Forget everything on this laptop</button>
+              <button className="btn btn-ghost btn-sm w-full text-danger" onClick={() => { setOpen(false); setConfirm(true); }}><Trash2 size={15} /> Forget everything on this laptop</button>
             </div>
             <Link to="/under-the-hood" className="mt-3 block text-center text-xs text-muted hover:text-ink">Under the hood</Link>
           </motion.div>
         )}
       </AnimatePresence>
+      {forgotToast && createPortal(
+        <div role="status" className="fixed bottom-6 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink px-5 py-3 text-sm text-white shadow-xl">
+          <CheckCircle2 size={17} className="text-accent-soft" aria-hidden /> Done. Nothing from your statement is left on this laptop.
+        </div>, document.body)}
       {confirm && (
         <Modal title="Forget everything?" onClose={() => setConfirm(false)}>
           <p className="text-muted">This closes the loaded statement and erases the categories remembered on this laptop, including your corrections. It can't be undone.</p>
-          <div className="mt-5 flex justify-end gap-2"><button className="btn btn-ghost" onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-primary bg-danger hover:bg-danger" onClick={() => void forget()}><Trash2 size={15} /> Forget everything</button></div>
+          <div className="mt-5 flex justify-end gap-2"><button className="btn btn-ghost" autoFocus onClick={() => setConfirm(false)}>Cancel</button><button className="btn btn-primary bg-danger hover:bg-danger" onClick={() => void forget()}><Trash2 size={15} /> Forget everything</button></div>
         </Modal>
       )}
     </div>
@@ -238,6 +246,8 @@ function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect
   }, [raw]);
   const st = device.info?.status;
   const canAI = aiConfigured && !!st && st !== 'unsupported';
+  // Warm the model in the background only when it is already downloaded (never starts a download).
+  useEffect(() => { if (aiConfigured && st === 'ready') void warmUp(); }, [aiConfigured, st]);
   const why = !aiConfigured ? "Private AI isn't switched on for this copy of Ledger Zero." : "Private AI needs Chrome on a desktop computer.";
   return (
     <div className="mx-auto max-w-2xl">
@@ -316,13 +326,34 @@ function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect
 
 function AnalyzingStep({ ledger }: { ledger: Ledger }) {
   const p = ledger.progress;
-  const pctv = p && p.total ? (p.done / p.total) * 100 : ledger.usedAI ? 5 : 100;
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  const [lastMove, setLastMove] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { setLastMove(Date.now()); }, [p?.done]);
+  const elapsed = Math.max(0, Math.round((now - start) / 1000));
+  const waking = ledger.usedAI && (!p || p.done === 0);
+  const stalled = ledger.usedAI && now - lastMove > 45_000;
+  const pctv = !ledger.usedAI ? 100 : p && p.total ? Math.max(3, (p.done / p.total) * 100) : 3;
   return (
     <div className="mx-auto max-w-xl py-10 text-center" aria-live="polite">
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-dark" aria-hidden><Sparkles size={26} className="animate-pulse" /></span>
       <h1 className="display mt-5 text-3xl">Sorting your transactions privately on this laptop…</h1>
-      <p className="mt-2 text-muted">{ledger.usedAI ? (p ? `${p.done} of ${p.total} shops sorted` : 'Getting started…') : 'Applying built-in rules…'}</p>
+      <p className="mt-2 text-muted">
+        {!ledger.usedAI ? 'Applying built-in rules…' : waking ? 'Waking up the private AI (the first time can take a minute)' : `Sorting ${p!.done} of ${p!.total} shops`}
+        {ledger.usedAI && <span className="num"> · {elapsed}s</span>}
+      </p>
       <div className="mt-6"><Progress value={pctv} label="Sorting progress" /></div>
+      {stalled && (
+        <div className="mt-6 rounded-2xl border border-warm/30 bg-warm-soft p-4 text-left text-sm text-warm" role="alert">
+          <p className="font-semibold">This is taking longer than usual</p>
+          <p className="mt-0.5 opacity-90">Nothing is sent anywhere while you wait.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn btn-ghost btn-sm" onClick={() => setLastMove(Date.now())}>Keep waiting</button>
+            <button className="btn btn-primary btn-sm" onClick={ledger.skipRest}>Skip, leave the rest as Other</button>
+          </div>
+        </div>
+      )}
       <div className="mt-10 grid grid-cols-3 gap-3" aria-hidden><div className="skeleton h-20" /><div className="skeleton h-20" /><div className="skeleton h-20" /></div>
     </div>
   );

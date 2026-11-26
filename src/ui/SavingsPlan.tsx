@@ -10,7 +10,7 @@ import { Disclaimer, Notice } from './common';
 import { currencySymbol, formatMoney, money } from './format';
 import { setShared, setTechError } from './store';
 import type { Ledger } from './useLedger';
-import { anyGoalFilled, goalFromInputs, parseOptionalAmount } from './goal';
+import { anyGoalFilled, formatAmountInput, goalFromInputs, monthWindow, parseOptionalAmount, toYm } from './goal';
 
 // Drop model caveats that repeat what the app already says (disclaimer, statement length).
 const DUP = /financial advi|professional advi|not (a )?(licensed|certified)|statement (is |was )?(short|brief|only)|short statement|\b\d+[- ]days?\b|month-to-month|trend|limited (data|period|history)/i;
@@ -30,7 +30,10 @@ function plain(e: unknown): string {
 export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Ledger; aiConfigured: boolean; onShowShared: () => void }) {
   const [target, setTarget] = useState('');
   const [pAmt, setPAmt] = useState('');
-  const [pMonth, setPMonth] = useState('');
+  const [mm, setMm] = useState('');
+  const [yy, setYy] = useState('');
+  const win = useMemo(() => monthWindow(), []);
+  const pMonth = toYm(yy, mm);
   const [question, setQuestion] = useState('');
   const [plan, setPlan] = useState<RunResult<Plan> | null>(null);
   const [planPacket, setPlanPacket] = useState<CloudPacket | null>(null);
@@ -50,8 +53,9 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
   const merchants = useMemo(() => [...new Set(ledger.txns.map((t) => t.merchant))], [ledger.txns]);
   // Empty fields are never sent or used; placeholders are examples only.
   const goal = useMemo(() => goalFromInputs(target, pAmt, pMonth), [target, pAmt, pMonth]);
-  const filled = anyGoalFilled(target, pAmt, pMonth);
-  const incomplete = (parseOptionalAmount(pAmt) != null) !== (pMonth.trim() !== '');
+  const filled = anyGoalFilled(target, pAmt, mm, yy);
+  // Nothing about the purchase is sent unless both the price and a month/year are set.
+  const incomplete = (parseOptionalAmount(pAmt) != null) !== (pMonth !== '') || (mm !== '') !== (yy !== '');
   const packet = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency), [ledger.summary, goal, ledger.currency]);
   const qTrim = question.trim();
   const qPacket = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency, qTrim || undefined), [ledger.summary, goal, ledger.currency, qTrim]);
@@ -87,16 +91,28 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
         {aiConfigured && !enabled && <Notice tone="warn" title="Savings plans are paused right now">Everything else keeps working. Please check back later.</Notice>}
         {aiConfigured && !online && <Notice tone="info" title="You're offline" action={<button className="btn btn-ghost btn-sm" onClick={() => setOnline(navigator.onLine)}><RefreshCw size={14} /> Retry</button>}><WifiOff size={14} className="mr-1 inline" aria-hidden />Your charts still work. The savings plan needs a connection.</Notice>}
 
-        <div className="grid gap-4 md:grid-cols-[1fr_1fr_.8fr]">
+        <div className="grid gap-4 md:grid-cols-[1fr_1fr_1fr]">
           <label className="block"><span className="label">Save per month (optional)</span>
-            <span className="flex items-center rounded-xl border border-line bg-white pl-3 focus-within:outline focus-within:outline-3 focus-within:outline-accent"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder={`e.g. ${eg(500)}`} value={target} onChange={(e) => setTarget(e.target.value)} /></span></label>
-          <label className="block"><span className="label">Something you're saving for (optional)</span>
-            <span className="flex items-center rounded-xl border border-line bg-white pl-3 focus-within:outline focus-within:outline-3 focus-within:outline-accent"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder={`e.g. ${eg(1000)}`} value={pAmt} onChange={(e) => setPAmt(e.target.value)} /></span></label>
-          <label className="block"><span className="label">Needed by (optional)</span><input type="month" className="input" value={pMonth} onChange={(e) => setPMonth(e.target.value)} /></label>
+            <span className="field-ring flex items-center rounded-xl border border-line bg-white pl-3"><span className="text-muted" aria-hidden>{sym}</span>
+              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={`e.g. ${eg(1000)}`}
+                value={target} onChange={(e) => setTarget(formatAmountInput(e.target.value))} /></span></label>
+          <label className="block"><span className="label">Price of something you're saving for (optional)</span>
+            <span className="field-ring flex items-center rounded-xl border border-line bg-white pl-3"><span className="text-muted" aria-hidden>{sym}</span>
+              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={`e.g. ${eg(2000)}`}
+                value={pAmt} onChange={(e) => setPAmt(formatAmountInput(e.target.value))} /></span></label>
+          <fieldset className="block"><legend className="label">Needed by (optional)</legend>
+            <div className="flex gap-2">
+              <select aria-label="Month" className="input" value={mm} onChange={(e) => setMm(e.target.value)}>
+                <option value="">Month</option>
+                {(yy ? win.monthsFor(Number(yy)) : Array.from({ length: 12 }, (_, i) => i + 1)).map((n) => <option key={n} value={String(n).padStart(2, '0')}>{new Date(2000, n - 1, 1).toLocaleDateString(undefined, { month: 'short' })}</option>)}
+              </select>
+              <select aria-label="Year" className="input" value={yy} onChange={(e) => { const y = e.target.value; setYy(y); if (y && mm && !win.monthsFor(Number(y)).includes(Number(mm))) setMm(''); }}>
+                <option value="">Year</option>{win.years.map((y) => <option key={y} value={String(y)}>{y}</option>)}
+              </select>
+            </div>
+          </fieldset>
         </div>
-        {incomplete && <p className="-mt-3 text-sm text-warm">Add both an amount and a month to include the thing you're saving for.</p>}
+        {incomplete && <p className="-mt-3 text-sm text-warm">Add both a price and a month and year to include the thing you're saving for. Until then it isn't sent.</p>}
         <div>
           <button className="btn btn-primary px-6" disabled={!canSend || busy !== null} onClick={() => void send('plan')}>
             {busy === 'plan' ? <><Loader2 size={16} className="animate-spin" /> Writing your plan…</> : <><PiggyBank size={16} /> {filled ? 'Plan for my goal' : 'Get my savings plan'}</>}

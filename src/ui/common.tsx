@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { RanOn } from '../ai/routingLog';
 import type { DeviceState } from './useDevice';
@@ -73,22 +74,27 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
+    // Keep focus on an autoFocus child (e.g. Cancel); otherwise focus the dialog itself.
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', h);
-    return () => { window.removeEventListener('keydown', h); prev?.focus?.(); };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; // lock page scroll while open
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = overflow; prev?.focus?.(); };
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onMouseDown={onClose}>
+  // Portal to <body>: a parent with backdrop-filter (the sticky header) would otherwise trap position:fixed.
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-ink/45 p-4" onMouseDown={onClose}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}
-        className={`card max-h-[90vh] w-full overflow-y-auto p-6 shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
+        className={`card my-auto max-h-[calc(100dvh-2rem)] w-full overflow-y-auto p-6 shadow-2xl ${wide ? 'max-w-3xl' : 'max-w-[420px]'}`}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <h2 className="display text-2xl">{title}</h2>
           <button className="rounded-lg p-1 text-muted hover:text-ink" aria-label="Close" onClick={onClose}><X size={20} /></button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

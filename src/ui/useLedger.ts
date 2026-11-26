@@ -86,15 +86,22 @@ export function useLedger() {
     return flipped ? flipSigns(base) : base;
   }, [parse, pdf, flipped]);
 
-  const startSort = useCallback(async (useAI: boolean) => {
+  const abortRef = useRef<AbortController | null>(null);
+  /** prep runs first (e.g. model warm-up) while the screen shows "Waking up the private AI". */
+  const startSort = useCallback(async (useAI: boolean, prep?: () => Promise<unknown>) => {
     setStage('sorting'); setProgress(null); setAiError(null); setUsedAI(useAI);
+    const ac = new AbortController(); abortRef.current = ac;
     try {
-      const r = await categorizeTxns(raw, useAI, setProgress);
+      if (useAI && prep) await Promise.race([prep().catch(() => undefined), new Promise((r) => ac.signal.addEventListener('abort', r, { once: true }))]);
+      const r = await categorizeTxns(raw, useAI, setProgress, { signal: ac.signal });
       setTxns(r.txns); setStats(r.stats); setAiError(r.aiError ?? null); setStage('dashboard');
     } catch (e) {
       setError(friendlyError(e)); setStage('review');
     }
   }, [raw]);
+
+  /** Stop the on-device sort; unsorted rows stay "Other". Never falls back to the cloud. */
+  const skipRest = useCallback(() => abortRef.current?.abort(), []);
 
   const correct = useCallback(async (merchant: string, category: Category) => {
     const next = await correctMerchant(txns, merchant, category);
@@ -109,7 +116,7 @@ export function useLedger() {
 
   return {
     stage, fileName, parse, pdf, flipped, setFlipped, currency, setCurrency, setDateOrder, raw, txns, stats, progress, usedAI, aiError, error, busy,
-    passwordPrompt, tryPdf, cancelPassword, loadText, loadFile, applyMapping, startSort, correct, reset, recurring, summary,
+    passwordPrompt, tryPdf, skipRest, cancelPassword, loadText, loadFile, applyMapping, startSort, correct, reset, recurring, summary,
   };
 }
 export type Ledger = ReturnType<typeof useLedger>;

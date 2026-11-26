@@ -1,6 +1,7 @@
 export type RanOn = 'on_device' | 'in_cloud';
 /** bytesOut = whole request; dataBytes = the part that is your (anonymous) totals; the rest is fixed instructions + schema. */
-export interface LogEntry { time: number; step: string; ranOn: RanOn; latencyMs: number; bytesOut: number; dataBytes: number }
+/** kind 'timing' = a measured on-device step (availability check, model init, session create) that is not a prompt call. */
+export interface LogEntry { time: number; step: string; ranOn: RanOn; latencyMs: number; bytesOut: number; dataBytes: number; kind?: 'call' | 'timing' }
 
 let entries: LogEntry[] = [];
 const listeners = new Set<() => void>();
@@ -17,6 +18,12 @@ export function logTotals(log: LogEntry[] = entries) {
     cloudCalls: cloud.length,
     bytesToCloud: cloud.reduce((a, e) => a + e.bytesOut, 0),
     dataToCloud: cloud.reduce((a, e) => a + e.dataBytes, 0),
-    deviceCalls: log.length - cloud.length,
+    deviceCalls: log.filter((e) => e.ranOn === 'on_device' && e.kind !== 'timing').length,
   };
+}
+
+/** Records a measured on-device step in the routing log and the console. Nothing leaves the browser. */
+export function logTiming(step: string, latencyMs: number) {
+  appendLog({ step, ranOn: 'on_device', latencyMs, bytesOut: 0, dataBytes: 0, kind: 'timing' });
+  console.info(`[Ledger Zero] ${step}: ${latencyMs} ms (on this laptop, 0 bytes sent)`);
 }
