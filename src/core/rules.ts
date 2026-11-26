@@ -1,7 +1,9 @@
 import type { Category } from './categories';
 
 const R: Array<[RegExp, Category]> = [
-  [/\(UPI P2P\)|\bATM WDL\b|\bATM CASH\b/, 'Transfers'],
+  // Cash withdrawals are spending (Other), not transfers, so the savings rate stays honest.
+  [/\bATM WDL\b|\bATM CASH\b|\bCASH WITHDRAWAL\b/, 'Other'],
+  [/\(UPI P2P\)/, 'Transfers'],
   [/\bATMCARD AMC\b/, 'Fees'],
   [/\b(INTEREST CREDIT|SALARY)\b/, 'Income'],
   [/\b(WIRELESS|VZW|VERIZON|T-MOBILE|TMOBILE|COMCAST|XFINITY|SPECTRUM|INTERNET|FIBER|WATER|SEWER|ELECTRIC|ENERGY|AIRTEL|JIO)\b|\bCITY OF\b.*\b(WATER|UTIL\w*|SEWER|POWER)\b/, 'Utilities'],

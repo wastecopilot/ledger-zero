@@ -10,8 +10,8 @@ import { Disclaimer, Notice } from './common';
 import { currencySymbol, formatMoney, money } from './format';
 import { setShared, setTechError } from './store';
 import type { Ledger } from './useLedger';
+import { anyGoalFilled, goalFromInputs, parseOptionalAmount } from './goal';
 
-const num = (s: string) => { const n = parseFloat(s.replace(/[$₹€£,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n : null; };
 // Drop model caveats that repeat what the app already says (disclaimer, statement length).
 const DUP = /financial advi|professional advi|not (a )?(licensed|certified)|statement (is |was )?(short|brief|only)|short statement|\b\d+[- ]days?\b|month-to-month|trend|limited (data|period|history)/i;
 
@@ -48,10 +48,10 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
   useEffect(() => { if (aiConfigured) void loadRuntimeConfig().then((c) => setEnabled(c.cloud_enabled)); }, [aiConfigured]);
 
   const merchants = useMemo(() => [...new Set(ledger.txns.map((t) => t.merchant))], [ledger.txns]);
-  const goal = useMemo(() => {
-    const amount = num(pAmt);
-    return { monthlySavingsTarget: num(target), purchase: amount != null && amount > 0 && /^\d{4}-\d{2}$/.test(pMonth) ? { amount, month: pMonth } : null };
-  }, [target, pAmt, pMonth]);
+  // Empty fields are never sent or used; placeholders are examples only.
+  const goal = useMemo(() => goalFromInputs(target, pAmt, pMonth), [target, pAmt, pMonth]);
+  const filled = anyGoalFilled(target, pAmt, pMonth);
+  const incomplete = (parseOptionalAmount(pAmt) != null) !== (pMonth.trim() !== '');
   const packet = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency), [ledger.summary, goal, ledger.currency]);
   const qTrim = question.trim();
   const qPacket = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency, qTrim || undefined), [ledger.summary, goal, ledger.currency, qTrim]);
@@ -59,6 +59,7 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
   const canSend = aiConfigured && enabled && online;
   const m = (n: number) => formatMoney(n, ledger.currency);
   const big = ledger.currency === 'INR' ? 80 : 1;
+  const eg = (n: number) => (n * (ledger.currency === 'INR' ? 40 : 1)).toLocaleString(ledger.currency === 'INR' ? 'en-IN' : 'en-US');
   const examples = [`Can I afford a ${m(1200 * big)} trip in March?`, `How can I save ${m(300 * big)} more a month?`, `How long to build a ${m(5000 * big)} emergency fund?`];
 
   async function send(kind: 'plan' | 'ask') {
@@ -87,19 +88,21 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
         {aiConfigured && !online && <Notice tone="info" title="You're offline" action={<button className="btn btn-ghost btn-sm" onClick={() => setOnline(navigator.onLine)}><RefreshCw size={14} /> Retry</button>}><WifiOff size={14} className="mr-1 inline" aria-hidden />Your charts still work. The savings plan needs a connection.</Notice>}
 
         <div className="grid gap-4 md:grid-cols-[1fr_1fr_.8fr]">
-          <label className="block"><span className="label">I want to save ___ a month</span>
+          <label className="block"><span className="label">Save per month (optional)</span>
             <span className="flex items-center rounded-xl border border-line bg-white pl-3 focus-within:outline focus-within:outline-3 focus-within:outline-accent"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder={String(500 * big)} value={target} onChange={(e) => setTarget(e.target.value)} /></span></label>
-          <label className="block"><span className="label">I'm planning to buy ___</span>
+              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder={`e.g. ${eg(500)}`} value={target} onChange={(e) => setTarget(e.target.value)} /></span></label>
+          <label className="block"><span className="label">Something you're saving for (optional)</span>
             <span className="flex items-center rounded-xl border border-line bg-white pl-3 focus-within:outline focus-within:outline-3 focus-within:outline-accent"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder="optional" value={pAmt} onChange={(e) => setPAmt(e.target.value)} /></span></label>
-          <label className="block"><span className="label">in</span><input type="month" className="input" value={pMonth} onChange={(e) => setPMonth(e.target.value)} /></label>
+              <input className="num w-full rounded-xl bg-transparent px-2 py-2.5 outline-none" inputMode="decimal" placeholder={`e.g. ${eg(1000)}`} value={pAmt} onChange={(e) => setPAmt(e.target.value)} /></span></label>
+          <label className="block"><span className="label">Needed by (optional)</span><input type="month" className="input" value={pMonth} onChange={(e) => setPMonth(e.target.value)} /></label>
         </div>
+        {incomplete && <p className="-mt-3 text-sm text-warm">Add both an amount and a month to include the thing you're saving for.</p>}
         <div>
           <button className="btn btn-primary px-6" disabled={!canSend || busy !== null} onClick={() => void send('plan')}>
-            {busy === 'plan' ? <><Loader2 size={16} className="animate-spin" /> Writing your plan…</> : <><PiggyBank size={16} /> Get my savings plan</>}
+            {busy === 'plan' ? <><Loader2 size={16} className="animate-spin" /> Writing your plan…</> : <><PiggyBank size={16} /> {filled ? 'Plan for my goal' : 'Get my savings plan'}</>}
           </button>
-          <p className="mt-2 text-sm text-muted">Only category totals are shared, never merchants or dates. <button className="link" onClick={onShowShared}>See exactly what</button></p>
+          <p className="mt-2 text-sm text-muted">No goal? We'll suggest one from your numbers.</p>
+          <p className="mt-1 text-sm text-muted">Only category totals are shared, never merchants or dates. <button className="link" onClick={onShowShared}>See exactly what</button></p>
         </div>
         {err?.kind === 'plan' && <Notice tone="error" action={<button className="btn btn-ghost btn-sm" onClick={() => void send('plan')}><RefreshCw size={14} /> Retry</button>}>{err.msg}</Notice>}
         {busy === 'plan' && <div className="grid gap-3 md:grid-cols-2" aria-hidden><div className="skeleton h-24" /><div className="skeleton h-24" /></div>}

@@ -106,7 +106,7 @@ export function RanOnBadge({ ranOn }: { ranOn: RanOn }) {
   const laptop = ranOn === 'on_device';
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${laptop ? 'bg-accent-soft text-accent-dark' : 'bg-warm-soft text-warm'}`}>
-      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${laptop ? 'bg-accent' : 'bg-warm'}`} />{laptop ? 'Laptop' : 'Cloud'}
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${laptop ? 'bg-accent' : 'bg-warm'}`} />{laptop ? 'On your laptop' : 'Cloud'}
     </span>
   );
 }

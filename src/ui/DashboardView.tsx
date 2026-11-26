@@ -30,13 +30,23 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
 
   const [withRaw, setWithRaw] = useState(false);
   const [toast, setToast] = useState(false);
-  function exportCsv() {
-    const csv = buildExportCsv(txns, recurring, ledger.currency, withRaw);
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: exportFileName(txns) });
+  const [busyX, setBusyX] = useState(false);
+  function save(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob);
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     setToast(true); setTimeout(() => setToast(false), 4000);
   }
+  const exportCsv = () => save(new Blob([buildExportCsv(txns, recurring, ledger.currency, withRaw)], { type: 'text/csv;charset=utf-8' }), exportFileName(txns, 'csv'));
+  async function exportXlsx() {
+    setBusyX(true);
+    try {
+      const { buildXlsx } = await import('../core/exportXlsx'); // loaded only on click, no network calls
+      const bytes = await buildXlsx(txns, recurring, ledger.currency, withRaw);
+      save(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), exportFileName(txns, 'xlsx'));
+    } finally { setBusyX(false); }
+  }
+  const st = ledger.stats;
 
   return (
     <div className="space-y-6">
@@ -44,15 +54,17 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
         <div>
           <p className="eyebrow">{ledger.fileName}</p>
           <h1 className="display mt-1 text-4xl">Your money, {range} <span className="text-muted">· {s.periodDays} days</span></h1>
+          {st && <p className="mt-1 text-sm text-muted">{[`${st.rules} sorted by rules`, `${st.ai} by private on-device AI`, st.cache ? `${st.cache} remembered from earlier` : '', st.user ? `${st.user} set by you` : ''].filter(Boolean).join(', ')}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" className="h-4 w-4 accent-[#0f6b5c]" checked={withRaw} onChange={(e) => setWithRaw(e.target.checked)} />Include original bank text</label>
-          <button className="btn btn-ghost btn-sm" onClick={exportCsv}><Download size={15} /> Export categorised CSV</button>
+          <button className="btn btn-primary btn-sm" disabled={busyX} onClick={() => void exportXlsx()}><Download size={15} /> {busyX ? 'Preparing…' : 'Download Excel (.xlsx)'}</button>
+          <button className="text-sm font-medium text-muted underline underline-offset-2 hover:text-ink" onClick={exportCsv}>Download CSV</button>
           <button className="btn btn-ghost btn-sm" onClick={ledger.reset}><FileUp size={15} /> Load another file</button>
         </div>
       </div>
 
-      {!ledger.usedAI && <Notice tone="info" title="Basic mode">We sorted what we could with built-in rules. Anything we weren't sure about is under "Other". Change a category with one click and we'll remember it on this laptop.</Notice>}
+      {!ledger.usedAI && (ledger.stats?.unsorted ?? 0) > 0 && <Notice tone="info" title="Basic mode">We sorted what we could with built-in rules. Anything we weren't sure about is under "Other". Change a category with one click and we'll remember it on this laptop.</Notice>}
       {ledger.aiError && <Notice tone="warn" title="The private AI stopped partway">Some transactions are under "Other". You can fix them in the table below. Nothing was shared.</Notice>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -174,7 +186,7 @@ function Transactions({ ledger }: { ledger: Ledger }) {
               <tr key={t.id} className="border-t border-line align-top">
                 <td className="max-w-xs py-2.5 pr-3" title={t.description}>
                   <details><summary className="flex cursor-pointer items-center gap-1.5 font-medium">{cleanName(t.merchant)}
-                    {t.source === 'ai' && <Sparkles size={13} className="shrink-0 text-warm-bright" aria-label="Sorted by private AI"><title>Sorted by private AI</title></Sparkles>}</summary>
+                    {(t.source === 'ai' || t.source === 'cache') && <Sparkles size={13} className="shrink-0 text-warm-bright" aria-label="Sorted by private AI"><title>Sorted by private AI</title></Sparkles>}</summary>
                     <p className="mt-1 break-all text-xs text-muted">{t.description}</p></details>
                 </td>
                 <td className="num whitespace-nowrap py-2.5 text-muted">{shortDate(t.date)}</td>

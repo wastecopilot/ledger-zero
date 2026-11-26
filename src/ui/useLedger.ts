@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { categorizeTxns, correctMerchant, type AiRunStats, type SortStats } from '../ai/categorize';
+import { categorizeTxns, correctMerchant, countStats, type AiRunStats, type SortStats } from '../ai/categorize';
 import { resetLog } from '../ai/routingLog';
 import { friendlyError } from '../ai/errors';
 import type { Category, RawTxn, Txn } from '../core/categories';
@@ -99,7 +99,7 @@ export function useLedger() {
   const correct = useCallback(async (merchant: string, category: Category) => {
     const next = await correctMerchant(txns, merchant, category);
     setTxns(next);
-    setStats((s) => (s ? { ...s, rules: next.filter((t) => t.source === 'rules').length, ai: next.filter((t) => t.source === 'ai').length, user: next.filter((t) => t.source === 'user').length, unsorted: next.filter((t) => t.source === 'default').length } : s));
+    setStats(countStats(next));
   }, [txns]);
 
   const reset = useCallback(() => { resetLog(); pdfBytes.current = null; setPasswordPrompt(null); setStage('landing'); setParse(null); setPdf(null); setTxns([]); setStats(null); setError(null); setAiError(null); }, []);

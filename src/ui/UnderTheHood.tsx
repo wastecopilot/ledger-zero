@@ -29,7 +29,8 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
   const counters: [string, string][] = [
     ['Transactions in file', String(st?.total ?? ledger.raw.length)],
     ['Sorted by rules', String(st?.rules ?? 0)],
-    ['Sorted by on-device AI', String(st?.ai ?? 0)],
+    ['Sorted by on-device AI (this run)', String(st?.ai ?? 0)],
+    ['Remembered from earlier runs', String(st?.cache ?? 0)],
     ['Corrected by you', String(st?.user ?? 0)],
     ['Transactions uploaded', '0'],
     ['On-device calls', String(t.deviceCalls)],
@@ -70,7 +71,9 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
             <dl className="space-y-2 border-t border-line pt-4 text-sm">
               <Row k="Firebase config" v={cfg.missing.length ? `Missing: ${cfg.missing.join(', ')}` : 'All 6 values present'} ok={!cfg.missing.length} />
               <Row k="App Check" v={{ 'debug-token': 'Debug token set (dev)', recaptcha: 'reCAPTCHA Enterprise', 'debug-token-will-be-printed': 'Debug mode: token printed in the console', missing: 'Not configured' }[cfg.appCheck]} ok={cfg.appCheck !== 'missing'} />
-              <Row k="Cloud model" v={`${getRuntimeConfig().cloud_model} (default ${DEFAULT_CLOUD_MODEL}, Remote Config key cloud_model)`} ok />
+              <Row k="Cloud model" v={getRuntimeConfig().cloud_model} ok />
+              <div><details className="text-sm"><summary className="cursor-pointer text-muted">Details</summary>
+                <p className="mt-1 text-muted">In-code default: {DEFAULT_CLOUD_MODEL}. Overridable with the Remote Config key cloud_model; cloud_enabled is the kill switch. Remote Config fetch failures fall back to the defaults.</p></details></div>
               <Row k="Cloud kill switch" v={getRuntimeConfig().cloud_enabled ? 'Cloud enabled' : 'Cloud disabled by Remote Config'} ok={getRuntimeConfig().cloud_enabled} />
             </dl>
             {!cfg.ok && <Notice tone="warn" title="Firebase keys missing, see SETUP.md">AI actions are disabled; rules-based sorting and local analytics still work.</Notice>}
@@ -80,7 +83,7 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
 
         <section className="card p-6" aria-labelledby="log-h">
           <h2 id="log-h" className="text-xl font-semibold">Routing log</h2>
-          <p className="mt-1 text-sm text-muted">Every AI call, with <code>result.response.inferenceSource</code>, latency and bytes that left the browser.</p>
+          <p className="mt-1 text-sm text-muted">Every AI call, with <code>result.response.inferenceSource</code>, latency and bytes that left the browser. Each on-device batch is one row; merchants remembered from earlier runs need no call. On-device calls and the counters above come from this same log and the sort results.</p>
           {log.length === 0 ? <EmptyState /> : (
             <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">Routing log</caption>
               <thead className="text-xs uppercase text-muted"><tr><th className="py-2">Time</th><th>Step</th><th>Ran on</th><th className="text-right">Latency</th><th className="text-right">Your data</th><th className="text-right">Fixed text</th></tr></thead>

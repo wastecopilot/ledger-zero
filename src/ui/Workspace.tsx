@@ -5,7 +5,8 @@ import { logTotals } from '../ai/routingLog';
 import { PLAN_REQUEST } from '../ai/coach';
 import { CURRENCIES, type ColumnMapping, type Currency, type DateOrder } from '../core/csv';
 import { buildPacket } from '../core/packet';
-import { clearCache } from '../data/db';
+import { clearCache, loadCache } from '../data/db';
+import { prepareTxns } from '../core/pipeline';
 import { Link, Logo, Modal, Notice, Progress } from './common';
 import { DashboardView, shortDate } from './DashboardView';
 import { kb, money2 } from './format';
@@ -14,7 +15,7 @@ import { RequestView } from './RequestView';
 import { clearUiStore, useUiStore } from './store';
 import { clearSessionData } from './sessionData';
 import { useLog } from './useLog';
-import { takeHandoff } from './handoff';
+import { hasHandoff, takeHandoff } from './handoff';
 import type { DeviceState } from './useDevice';
 import type { Ledger } from './useLedger';
 
@@ -24,11 +25,13 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
   const [basicReason, setBasicReason] = useState<string | null>(null);
 
   // Consume a file or sample handed over from the landing page (once; never stored).
+  const [handing, setHanding] = useState(hasHandoff);
   useEffect(() => {
     const h = takeHandoff();
     if (!h) return;
-    if (h.kind === 'file') void ledger.loadFile(h.file);
-    else void fetch('/sample-statement.csv').then((r) => r.text()).then((t) => ledger.loadText('sample-statement.csv', t));
+    const done = () => setHanding(false);
+    if (h.kind === 'file') void ledger.loadFile(h.file).finally(done);
+    else void fetch('/sample-statement.csv').then((r) => r.text()).then((t) => ledger.loadText('sample-statement.csv', t)).finally(done);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -65,9 +68,11 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
         {basicReason && ledger.stage === 'dashboard' && <div className="mb-6"><Notice tone="info">{basicReason}</Notice></div>}
         <AnimatePresence mode="wait">
           <motion.div key={ledger.stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            {ledger.stage === 'landing' && <UploadStep ledger={ledger} />}
+            {ledger.stage === 'landing' && (handing ? (
+              <div className="mx-auto max-w-xl py-16 text-center" aria-live="polite"><p className="display text-2xl">Opening your statement…</p><p className="mt-2 text-sm text-muted">Reading it in this tab. Nothing is uploaded.</p><div className="skeleton mx-auto mt-6 h-3 w-2/3" /></div>
+            ) : <UploadStep ledger={ledger} />)}
             {ledger.stage === 'mapping' && <MappingStep ledger={ledger} />}
-            {ledger.stage === 'review' && <ReviewStep ledger={ledger} onAnalyze={() => void analyze()} onBasic={() => { setBasicReason(null); void ledger.startSort(false); }} />}
+            {ledger.stage === 'review' && <ReviewStep ledger={ledger} device={device} aiConfigured={aiConfigured} onAnalyze={() => void analyze()} onBasic={() => { setBasicReason(null); void ledger.startSort(false); }} onDirect={() => { setBasicReason(null); void ledger.startSort(true); }} />}
             {ledger.stage === 'sorting' && <AnalyzingStep ledger={ledger} />}
             {ledger.stage === 'dashboard' && <DashboardView ledger={ledger} aiConfigured={aiConfigured} onShowShared={() => setSharedOpen(true)} />}
           </motion.div>
@@ -217,11 +222,23 @@ const Check = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => 
   <li className="flex items-start gap-2.5 text-sm">{ok ? <CheckCircle2 size={18} className="mt-px shrink-0 text-accent" aria-hidden /> : <TriangleAlert size={18} className="mt-px shrink-0 text-warm" aria-hidden />}<span>{children}</span></li>
 );
 
-function ReviewStep({ ledger, onAnalyze, onBasic }: { ledger: Ledger; onAnalyze: () => void; onBasic: () => void }) {
+function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect }: {
+  ledger: Ledger; device: DeviceState; aiConfigured: boolean; onAnalyze: () => void; onBasic: () => void; onDirect: () => void;
+}) {
   const { parse, pdf, raw, flipped } = ledger;
   const dates = raw.map((r) => r.date).sort();
   const multiYear = dates.length > 0 && dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
   const b = pdf?.checks.balance, s = pdf?.checks.summary;
+  // Run the rules (and this laptop's remembered categories) before any click, to show what still needs AI.
+  const [need, setNeed] = useState<number | null>(null);
+  useEffect(() => {
+    let live = true;
+    void loadCache().then((cache) => { if (live) setNeed(prepareTxns(raw).filter((t) => t.source === 'default' && !cache.has(t.merchant)).length); });
+    return () => { live = false; };
+  }, [raw]);
+  const st = device.info?.status;
+  const canAI = aiConfigured && !!st && st !== 'unsupported';
+  const why = !aiConfigured ? "Private AI isn't switched on for this copy of Ledger Zero." : "Private AI needs Chrome on a desktop computer.";
   return (
     <div className="mx-auto max-w-2xl">
       <div className="card p-8">
@@ -275,10 +292,22 @@ function ReviewStep({ ledger, onAnalyze, onBasic }: { ledger: Ledger; onAnalyze:
         </details>
 
         {ledger.error && <div className="mt-5"><Notice tone="error">{ledger.error}</Notice></div>}
-        <div className="mt-7 flex flex-wrap items-center gap-4">
-          <button className="btn btn-primary px-6 py-3 text-base" onClick={onAnalyze}><Sparkles size={18} /> Analyze my statement</button>
-          <button className="text-sm text-muted underline underline-offset-2 hover:text-ink" onClick={onBasic}>Skip AI, use basic mode</button>
-          <button className="ml-auto text-sm text-muted hover:text-ink" onClick={ledger.reset}>Choose another file</button>
+        <div className="mt-7 rounded-2xl bg-paper p-5" aria-live="polite">
+          {need === null ? <div className="skeleton h-5 w-2/3" aria-label="Checking which rows are recognised" /> : (
+            <p className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-accent" aria-hidden />
+              {need === 0 ? `All ${raw.length} recognised, no AI needed` : `${raw.length - need} of ${raw.length} recognised instantly. ${need} need${need === 1 ? 's' : ''} private AI.`}</p>
+          )}
+          {need !== null && need > 0 && !canAI && <p className="mt-1 text-sm text-muted">{why} In basic mode the {need} stay as Other, and you can change them yourself.</p>}
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+            {need === null ? <button className="btn btn-primary px-6 py-3 text-base" disabled>Checking…</button>
+              : need === 0 ? <button className="btn btn-primary px-6 py-3 text-base" onClick={onDirect}>Open my dashboard</button>
+              : !canAI ? <button className="btn btn-primary px-6 py-3 text-base" onClick={onBasic}>Open dashboard (basic mode)</button>
+              : <>
+                  <button className="btn btn-primary px-6 py-3 text-base" onClick={onAnalyze}><Sparkles size={18} /> Sort the {need} with private AI</button>
+                  <span className="text-sm text-muted"><button className="underline underline-offset-2 hover:text-ink" onClick={onBasic}>Skip AI, use basic mode</button> (leaves the {need} as Other)</span>
+                </>}
+            <button className="ml-auto text-sm text-muted hover:text-ink" onClick={ledger.reset}>Choose another file</button>
+          </div>
         </div>
       </div>
     </div>

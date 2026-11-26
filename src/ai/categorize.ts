@@ -53,11 +53,12 @@ export interface AiRunStats { done: number; total: number; failed: number }
 export async function classifyMerchants(
   merchants: string[], onProgress: (s: AiRunStats) => void,
   opts: { batchSize?: number; step?: string; onBatch?: (batch: string[], cats: Map<number, Category>, latencyMs: number) => void } = {},
-): Promise<{ result: Map<string, Category>; failed: number; fatal?: string }> {
+): Promise<{ result: Map<string, Category>; failed: number; failedMerchants: Set<string>; fatal?: string }> {
   const result = new Map<string, Category>();
   const step = opts.step ?? 'sort merchants';
   const stats = { done: 0, total: merchants.length, failed: 0 };
   let singleFailures = 0;
+  const failedMerchants = new Set<string>();
   let fatal: string | undefined;
   const queue: string[][] = [];
   const size = opts.batchSize ?? 20;
@@ -77,20 +78,22 @@ export async function classifyMerchants(
         const h = Math.ceil(batch.length / 2);
         queue.unshift(batch.slice(0, h), batch.slice(h));
       } else {
-        result.set(batch[0], 'Other'); stats.done++; stats.failed++;
+        failedMerchants.add(batch[0]); stats.done++; stats.failed++;
         if (++singleFailures >= 3) { fatal = `On-device model kept failing: ${msg}`; break; }
       }
     }
     onProgress({ ...stats });
   }
-  return { result, failed: stats.failed, fatal };
+  return { result, failed: stats.failed, failedMerchants, fatal };
 }
 
-export interface SortStats { total: number; rules: number; ai: number; user: number; unsorted: number }
+/** ai = rows sorted by on-device calls in this run (each call is in the routing log); cache = rows remembered from earlier runs. */
+export interface SortStats { total: number; rules: number; ai: number; cache: number; user: number; unsorted: number }
 export const countStats = (txns: Txn[]): SortStats => ({
   total: txns.length,
   rules: txns.filter((t) => t.source === 'rules').length,
   ai: txns.filter((t) => t.source === 'ai').length,
+  cache: txns.filter((t) => t.source === 'cache').length,
   user: txns.filter((t) => t.source === 'user').length,
   unsorted: txns.filter((t) => t.source === 'default').length,
 });
@@ -108,7 +111,7 @@ export async function categorizeTxns(
     const c = cache.get(t.merchant);
     if (!c) continue;
     if (c.by === 'user') { t.category = c.category; t.source = 'user'; }
-    else if (t.source === 'default') { t.category = c.category; t.source = 'ai'; }
+    else if (t.source === 'default') { t.category = c.category; t.source = 'cache'; }
   }
   let aiError: string | undefined;
   const todo = unresolvedMerchants(txns);
