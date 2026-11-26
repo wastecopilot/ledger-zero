@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, ArrowDownRight, ArrowUpRight, Download, FileUp, PieChart as PieIcon, Receipt, Repeat, Search, Sparkles, Wallet } from 'lucide-react';
+import { CheckCircle2, ArrowDownRight, ArrowUpRight, Download, FileUp, PieChart as PieIcon, Receipt, Repeat, Search, Sparkles, Wallet, X } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CATEGORIES, NON_SPEND, type Category } from '../core/categories';
 import { perMonth } from '../core/aggregate';
 import { displayName } from '../core/display';
 import { buildExportCsv, exportFileName } from '../core/exportCsv';
 import { isSubscription } from '../core/recurring';
-import { Notice } from './common';
+import { Notice, Progress } from './common';
 import { CAT_COLORS, money, money2, moneyCompact, monthLabel, pct } from './format';
 import { SavingsPlan } from './SavingsPlan';
 import type { Ledger } from './useLedger';
@@ -64,13 +64,16 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
         </div>
       </div>
 
+      <LiveBanner ledger={ledger} />
       {!ledger.usedAI && (ledger.stats?.unsorted ?? 0) > 0 && <Notice tone="info" title="Basic mode">We sorted what we could with built-in rules. Anything we weren't sure about is under "Other". Change a category with one click and we'll remember it on this laptop.</Notice>}
-      {ledger.aiError && <Notice tone="warn" title={ledger.aiError === 'Skipped by you' ? 'You skipped the rest of the sorting' : 'The private AI stopped partway'}>Some transactions are under "Other". You can fix them in the table below. Nothing was shared.</Notice>}
+      {ledger.aiError && <Notice tone="warn" title={ledger.aiError === 'Skipped by you' ? 'You skipped the rest of the sorting' : 'The on-device AI stopped partway'}>Some transactions are under "Other". You can fix them in the table below. Nothing was shared.</Notice>}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi icon={ArrowDownRight} label="Spent" value={money(s.totalSpend)} sub={`${money(perMonth(s, s.totalSpend))} per 30 days`} />
         <Kpi icon={ArrowUpRight} label="Earned" value={money(s.totalIncome)} sub={s.totalIncome ? `${money(perMonth(s, s.totalIncome))} per 30 days` : 'No income in this file'} />
-        <Kpi icon={Wallet} label="Saved" value={s.totalIncome > 0 ? money(saved) : 'n/a'} sub={s.totalIncome > 0 ? `${pct(s.savingsRate)} of what you earned` : 'Needs income rows'} warn={saved < 0 && s.totalIncome > 0} />
+        {saved < 0 && s.totalIncome > 0
+          ? <Kpi icon={Wallet} label="Overspent" value={money(-saved)} sub={`You spent more than you earned in these ${s.periodDays} days`} warn />
+          : <Kpi icon={Wallet} label="Saved" value={s.totalIncome > 0 ? money(saved) : 'n/a'} sub={s.totalIncome > 0 ? (s.savingsRate >= -100 ? `${pct(s.savingsRate)} of what you earned` : 'of what you earned') : 'Needs income rows'} />}
         <Kpi icon={Repeat} label="Recurring charges" value={String(s.subscriptionCount)} sub={`${money2(s.subscriptionMonthly)} a month`} />
       </div>
 
@@ -140,6 +143,45 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
   );
 }
 
+/** Live on-device sorting: rows and charts update after every small batch. */
+function LiveBanner({ ledger }: { ledger: Ledger }) {
+  const l = ledger.live;
+  const [lastMove, setLastMove] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { setLastMove(Date.now()); }, [l?.done, l?.running]);
+  useEffect(() => { if (!l?.running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [l?.running]);
+  if (!l || l.dismissed) return null;
+  if (l.running) {
+    const stalled = now - lastMove > 45_000;
+    return (
+      <div role="status" aria-live="polite" className="sticky top-16 z-30 rounded-2xl border border-accent/30 bg-accent-soft/95 px-4 py-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap items-center gap-3">
+          <Sparkles size={17} className="animate-pulse text-accent" aria-hidden />
+          <p className="flex-1 text-sm font-semibold text-accent-dark">Gemini Nano is sorting {l.total} shops on this laptop… <span className="num">{l.done} of {l.total}</span></p>
+          <button className="btn btn-ghost btn-sm" onClick={ledger.skipRest}>Stop</button>
+        </div>
+        <div className="mt-2"><Progress value={Math.max(3, (l.done / Math.max(1, l.total)) * 100)} label="On-device sorting progress" /></div>
+        {stalled && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-warm">
+            <span className="font-semibold">This is taking longer than usual.</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setLastMove(Date.now())}>Keep waiting</button>
+            <button className="btn btn-ghost btn-sm" onClick={ledger.skipRest}>Stop</button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  const st = ledger.stats;
+  const other = ledger.txns.filter((t) => t.category === 'Other').length;
+  return (
+    <div role="status" className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm">
+      <CheckCircle2 size={17} className="text-accent" aria-hidden />
+      <p className="flex-1">Done: {st?.rules ?? 0} sorted by rules, {(st?.ai ?? 0) + (st?.cache ?? 0)} by on-device AI, {other} left as Other</p>
+      <button className="rounded-lg p-1 text-muted hover:text-ink" aria-label="Dismiss" onClick={ledger.dismissLive}><X size={16} /></button>
+    </div>
+  );
+}
+
 function Kpi({ icon: Icon, label, value, sub, warn }: { icon: typeof Wallet; label: string; value: string; sub: string; warn?: boolean }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card p-5">
@@ -186,7 +228,7 @@ function Transactions({ ledger }: { ledger: Ledger }) {
               <tr key={t.id} className="border-t border-line align-top">
                 <td className="max-w-xs py-2.5 pr-3" title={t.description}>
                   <details><summary className="flex cursor-pointer items-center gap-1.5 font-medium">{cleanName(t.merchant)}
-                    {(t.source === 'ai' || t.source === 'cache') && <Sparkles size={13} className="shrink-0 text-warm-bright" aria-label="Sorted by private AI"><title>Sorted by private AI</title></Sparkles>}</summary>
+                    {(t.source === 'ai' || t.source === 'cache') && <Sparkles size={13} className="shrink-0 text-warm-bright" aria-label="Sorted by on-device AI"><title>Sorted by on-device AI</title></Sparkles>}</summary>
                     <p className="mt-1 break-all text-xs text-muted">{t.description}</p></details>
                 </td>
                 <td className="num whitespace-nowrap py-2.5 text-muted">{shortDate(t.date)}</td>

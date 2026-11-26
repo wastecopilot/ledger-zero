@@ -48,3 +48,38 @@ export function ruleCategory(merchant: string, amount: number): Category | null 
   }
   return null;
 }
+
+/** UPI narration parts: UPI/<DR|CR>/<ref>/<name>/<bank>/<handle>/<note>. Bank names and notes are often truncated. */
+export function upiParts(desc: string): { name: string; bank: string; handle: string; note: string } | null {
+  const i = desc.toUpperCase().indexOf('UPI/');
+  if (i < 0) return null;
+  const seg = desc.slice(i).replace(/\s+\d{6,}\s+AT\s+\d+.*$/i, '').split('/').map((x) => x.trim());
+  if (!/^(DR|CR)$/i.test(seg[1] ?? '')) return null;
+  return { name: seg[3] ?? '', bank: seg[4] ?? '', handle: seg[5] ?? '', note: seg.slice(6).join('/') };
+}
+
+/**
+ * Rules over the whole UPI narration (name, handle and note), for shops whose name alone is truncated or unknown.
+ * A hit here means the shop never goes to the AI.
+ */
+export function narrationRule(desc: string, amount: number): Category | null {
+  const u = upiParts(desc);
+  if (!u) return null;
+  const ctx = `${u.name} ${u.handle} ${u.note}`;
+  const note = u.note.toLowerCase(), handle = u.handle.toLowerCase();
+  if (/amazonaws|\baws\b|googleclou/i.test(ctx)) return 'Subscriptions';
+  if (/zepto|starbazaar/i.test(ctx) || /^more\./.test(handle)) return 'Groceries';
+  if (/refu/.test(note)) return 'Income';
+  if (/recu/.test(note)) return 'Subscriptions';
+  if (/\b(auto|bus|cab|ride)/.test(note)) return 'Transport';
+  if (/groc|vege|fruit|milk/.test(note)) return 'Groceries';
+  if (amount < 0) { const kw = ruleCategory(ctx, amount); if (kw) return kw; }
+  if (/^\d{10}$/.test(u.handle)) return 'Transfers'; // a bare phone number as the handle: a person
+  return null;
+}
+
+/** Label sent to the on-device AI for a shop (never leaves the laptop): name | handle | note. */
+export function aiLabel(desc: string, merchant: string): string {
+  const u = upiParts(desc);
+  return u ? [u.name, u.handle, u.note].filter(Boolean).join(' | ') : merchant;
+}

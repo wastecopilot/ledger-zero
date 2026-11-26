@@ -25,9 +25,7 @@ function checkAgainstExpected(s: ReturnType<typeof parseStatementPages>) {
     expect(r.debit).toBe(num(e.debit));
     expect(r.credit).toBe(num(e.credit));
     expect(r.balance).toBe(Number(e.balance));
-    if (e.narration == null) expect(r.details.length).toBeGreaterThan(0); // e.g. "INTEREST CREDIT" on the date line only
-    else expect(nospace(r.details)).toContain(nospace(e.narration));
-    if (/^UPI\//.test(r.details)) expect(nospace(r.details)).toBe(nospace(e.narration ?? ''));
+    expect(nospace(r.details)).toBe(nospace(e.narration ?? '')); // every row, including single-line rows
   });
   expect(s.opening).toBe(Number(exp.broughtForward));
   expect(s.closing).toBe(Number(exp.closingBalance));
@@ -60,6 +58,22 @@ describe('header-free PDF reader (no header words in the text layer)', () => {
       ['2026-10-05', 20, 0, 123436.7, 'UPI/DR/1/SHOP'],
       ['2026-10-06', 0, 411, 123847.7, 'INTEREST CREDIT'],
     ]);
+  });
+  it('keeps a first description line printed slightly off the date line on its own row', () => {
+    const it = (str: string, x: number, y: number, w = 30) => ({ str, x, y, w });
+    const page = [
+      it('12/10/2026', 27, 405), it('12/10/2026', 82, 405), it('35.00', 363, 405, 20), it('78,029.70', 515, 405, 36),
+      it('WDL TFR', 138, 408.5), it('UPI/DR/1/SHOP', 138, 395), it('0016975113994 AT 00000', 138, 385),
+      it('13/10/2026', 27, 355), it('13/10/2026', 82, 355), it('236.00', 359, 355, 24), it('77,793.70', 515, 355, 36),
+      it('DEBIT ATMCard AMC', 138, 358.5, 80), it('400000*0000', 138, 345, 48),
+      it('18/10/2026', 27, 305), it('18/10/2026', 82, 305), it('411.00', 434, 305, 24), it('78,204.70', 515, 305, 36),
+      it('INTEREST CREDIT', 138, 301.5, 72),
+      it('19/10/2026', 27, 285), it('19/10/2026', 82, 285), it('12.00', 363, 285, 20), it('78,192.70', 515, 285, 36),
+      it('WDL TFR', 138, 288.5), it('UPI/DR/2/CAFE', 138, 275),
+    ];
+    const rows = readHeaderFree([page])!.rows;
+    expect(rows.map((r) => r.details)).toEqual(['UPI/DR/1/SHOP', 'DEBIT ATMCard AMC 400000*0000', 'INTEREST CREDIT', 'UPI/DR/2/CAFE']);
+    expect(rows.map((r) => [r.debit, r.credit])).toEqual([[35, 0], [236, 0], [0, 411], [12, 0]]);
   });
   it('reports an unreadable layout with the friendly message', () => {
     expect(parseStatementPages([[{ str: 'Hello', x: 10, y: 10, w: 20 }]]).error).toBe(UNREADABLE_PDF);

@@ -60,7 +60,8 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
   const qTrim = question.trim();
   const qPacket = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency, qTrim || undefined), [ledger.summary, goal, ledger.currency, qTrim]);
   const qGuard = useMemo(() => { if (!qTrim) return null; try { validatePacket(qPacket, merchants); return null; } catch (e) { return e instanceof Error ? e.message.replace('Blocked before sending: ', '') : String(e); } }, [qPacket, qTrim, merchants]);
-  const canSend = aiConfigured && enabled && online;
+  const sorting = !!ledger.live?.running;
+  const canSend = aiConfigured && enabled && online && !sorting;
   const m = (n: number) => formatMoney(n, ledger.currency);
   const big = ledger.currency === 'INR' ? 80 : 1;
   const eg = (n: number) => (n * (ledger.currency === 'INR' ? 40 : 1)).toLocaleString(ledger.currency === 'INR' ? 'en-IN' : 'en-US');
@@ -117,6 +118,7 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
           <button className="btn btn-primary px-6" disabled={!canSend || busy !== null} onClick={() => void send('plan')}>
             {busy === 'plan' ? <><Loader2 size={16} className="animate-spin" /> Writing your plan…</> : <><PiggyBank size={16} /> {filled ? 'Plan for my goal' : 'Get my savings plan'}</>}
           </button>
+          {sorting && <p className="mt-2 text-sm font-medium text-warm">Waiting for the AI to finish</p>}
           <p className="mt-2 text-sm text-muted">No goal? We'll suggest one from your numbers.</p>
           <p className="mt-1 text-sm text-muted">Only category totals are shared, never merchants or dates. <button className="link" onClick={onShowShared}>See exactly what</button></p>
         </div>
@@ -132,6 +134,7 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
             <button type="submit" className="btn btn-primary" disabled={!canSend || busy !== null || !qTrim || !!qGuard}>{busy === 'ask' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Ask</button>
           </form>
           <div className="mt-3 flex flex-wrap gap-2">{examples.map((x) => <button key={x} className="chip text-muted hover:border-accent hover:text-ink" onClick={() => setQuestion(x)}>{x}</button>)}</div>
+          {sorting && <p className="mt-2 text-sm font-medium text-warm">Waiting for the AI to finish</p>}
           <p className="mt-2 text-xs text-muted">Please don't include shop names or account numbers. Your question is shared together with your totals.</p>
           {qGuard && <div className="mt-3"><Notice tone="warn" title="We won't send this question">{qGuard}</Notice></div>}
           {err?.kind === 'ask' && <div className="mt-3"><Notice tone="error" action={<button className="btn btn-ghost btn-sm" onClick={() => void send('ask')}><RefreshCw size={14} /> Retry</button>}>{err.msg}</Notice></div>}

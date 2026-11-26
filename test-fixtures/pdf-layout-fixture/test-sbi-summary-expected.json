@@ -1,243 +1,243 @@
 {
- "password": "test1234",
- "broughtForward": "123456.70",
- "debitCount": 28,
- "creditCount": 5,
- "totalDebits": "51563.00",
- "totalCredits": "466.00",
- "closingBalance": "72359.70",
- "note": "Compare dates, debit, credit and balance exactly. Compare narration with all spaces removed (the bank's line wraps make spaces ambiguous).",
- "rows": [
-  {
-   "date": "05/10/2026",
-   "debit": "20",
-   "credit": null,
-   "balance": "123436.70",
-   "narration": "UPI/DR/877893287921/FRESH BASKET/KKBK/9876500011/g"
-  },
-  {
-   "date": "06/10/2026",
-   "debit": "12",
-   "credit": null,
-   "balance": "123424.70",
-   "narration": "UPI/DR/096792908100/COOKIE JAR/ICIC/bharatpe.9/bre"
-  },
-  {
-   "date": "07/10/2026",
-   "debit": "60",
-   "credit": null,
-   "balance": "123364.70",
-   "narration": "UPI/DR/579383470174/FRESH BASKET/CNRB/q12345678/Pa"
-  },
-  {
-   "date": "08/10/2026",
-   "debit": "45000.00",
-   "credit": null,
-   "balance": "78364.70",
-   "narration": "UPI/DR/190271156768/SAMPLE FRIEND/SBIN/samplefrien"
-  },
-  {
-   "date": "09/10/2026",
-   "debit": "35",
-   "credit": null,
-   "balance": "78329.70",
-   "narration": "UPI/DR/766619345145/SAMPLE MART/HDFC/cityph@icici/"
-  },
-  {
-   "date": "10/10/2026",
-   "debit": "120",
-   "credit": null,
-   "balance": "78209.70",
-   "narration": "UPI/DR/100772837832/METRO TRANSIT/CNRB/cityph@icic"
-  },
-  {
-   "date": "11/10/2026",
-   "debit": "180",
-   "credit": null,
-   "balance": "78029.70",
-   "narration": "UPI/DR/304940326991/CITY PHARMACY/HDFC/paytmqr2810"
-  },
-  {
-   "date": "13/10/2026",
-   "debit": "236.00",
-   "credit": null,
-   "balance": "77793.70",
-   "narration": "400000*0000"
-  },
-  {
-   "date": "14/10/2026",
-   "debit": "120",
-   "credit": null,
-   "balance": "77673.70",
-   "narration": "UPI/DR/979262243933/ASHOK TEA/SBIN/bharatpe.9/Pay"
-  },
-  {
-   "date": "15/10/2026",
-   "debit": "240",
-   "credit": null,
-   "balance": "77433.70",
-   "narration": "UPI/DR/916011084364/FRESH BASKET/CNRB/gpay-99887/a"
-  },
-  {
-   "date": "16/10/2026",
-   "debit": "180",
-   "credit": null,
-   "balance": "77253.70",
-   "narration": "UPI/DR/123789914330/ASHOK TEA/YESB/9876500011/UPI"
-  },
-  {
-   "date": "17/10/2026",
-   "debit": "12",
-   "credit": null,
-   "balance": "77241.70",
-   "narration": "UPI/DR/002458921527/METRO TRANSIT/BARB/paytmqr2810"
-  },
-  {
-   "date": "18/10/2026",
-   "debit": null,
-   "credit": "411.00",
-   "balance": "77652.70",
-   "narration": null
-  },
-  {
-   "date": "19/10/2026",
-   "debit": "12",
-   "credit": null,
-   "balance": "77640.70",
-   "narration": "UPI/DR/025517160790/RANGOLI SWEETS/CNRB/cityph@ici"
-  },
-  {
-   "date": "21/10/2026",
-   "debit": "350",
-   "credit": null,
-   "balance": "77290.70",
-   "narration": "UPI/DR/111146569777/SUNRISE BAKERS/YESB/samplemart"
-  },
-  {
-   "date": "22/10/2026",
-   "debit": null,
-   "credit": "5.00",
-   "balance": "77295.70",
-   "narration": "UPI/REF/563950032675/CR"
-  },
-  {
-   "date": "23/10/2026",
-   "debit": "35",
-   "credit": null,
-   "balance": "77260.70",
-   "narration": "UPI/DR/735643633639/FRESH BASKET/BARB/bharatpe.9/g"
-  },
-  {
-   "date": "24/10/2026",
-   "debit": "2100",
-   "credit": null,
-   "balance": "75160.70",
-   "narration": "UPI/DR/501421774366/FRESH BASKET/KKBK/freshbask.e/"
-  },
-  {
-   "date": "25/10/2026",
-   "debit": "180",
-   "credit": null,
-   "balance": "74980.70",
-   "narration": "UPI/DR/751049049549/SUNRISE BAKERS/HDFC/paytmqr281"
-  },
-  {
-   "date": "26/10/2026",
-   "debit": "35",
-   "credit": null,
-   "balance": "74945.70",
-   "narration": "UPI/DR/043201718513/METRO TRANSIT/ICIC/gpay-99887/"
-  },
-  {
-   "date": "28/10/2026",
-   "debit": null,
-   "credit": "30.00",
-   "balance": "74975.70",
-   "narration": "UPI/CR/563921805169/SAMPLE STORE/YESB/samplestore/"
-  },
-  {
-   "date": "29/10/2026",
-   "debit": "48",
-   "credit": null,
-   "balance": "74927.70",
-   "narration": "UPI/DR/662773068985/GREEN LEAF GROCERS/KKBK/freshb"
-  },
-  {
-   "date": "30/10/2026",
-   "debit": "95",
-   "credit": null,
-   "balance": "74832.70",
-   "narration": "UPI/DR/133614854058/GREEN LEAF GROCERS/YESB/sample"
-  },
-  {
-   "date": "31/10/2026",
-   "debit": "765",
-   "credit": null,
-   "balance": "74067.70",
-   "narration": "UPI/DR/647031602852/COOKIE JAR/KKBK/paytmqr2810/br"
-  },
-  {
-   "date": "01/11/2026",
-   "debit": null,
-   "credit": "18.00",
-   "balance": "74085.70",
-   "narration": "UPI/CR/938954412625/SAMPLE STORE/YESB/samplestore/"
-  },
-  {
-   "date": "02/11/2026",
-   "debit": "240",
-   "credit": null,
-   "balance": "73845.70",
-   "narration": "UPI/DR/342884973681/SUNRISE BAKERS/HDFC/cityph@ici"
-  },
-  {
-   "date": "03/11/2026",
-   "debit": "180",
-   "credit": null,
-   "balance": "73665.70",
-   "narration": "UPI/DR/868917121876/SAMPLE MART/CNRB/9876500011/gr"
-  },
-  {
-   "date": "05/11/2026",
-   "debit": "48",
-   "credit": null,
-   "balance": "73617.70",
-   "narration": "UPI/DR/256785136904/FRESH BASKET/SBIN/samplemart@h"
-  },
-  {
-   "date": "06/11/2026",
-   "debit": null,
-   "credit": "2.00",
-   "balance": "73619.70",
-   "narration": "UPI/REF/856263215471/CR"
-  },
-  {
-   "date": "07/11/2026",
-   "debit": "480",
-   "credit": null,
-   "balance": "73139.70",
-   "narration": "UPI/DR/066892838383/CITY PHARMACY/SBIN/bharatpe.9/"
-  },
-  {
-   "date": "08/11/2026",
-   "debit": "120",
-   "credit": null,
-   "balance": "73019.70",
-   "narration": "UPI/DR/259533312321/RANGOLI SWEETS/UTIB/cityph@ici"
-  },
-  {
-   "date": "09/11/2026",
-   "debit": "180",
-   "credit": null,
-   "balance": "72839.70",
-   "narration": "UPI/DR/823601395518/CITY PHARMACY/BARB/bharatpe.9/"
-  },
-  {
-   "date": "10/11/2026",
-   "debit": "480",
-   "credit": null,
-   "balance": "72359.70",
-   "narration": "UPI/DR/008989723213/GREEN LEAF GROCERS/SBIN/paytmq"
-  }
- ]
+  "password": "test1234",
+  "broughtForward": "123456.70",
+  "debitCount": 28,
+  "creditCount": 5,
+  "totalDebits": "51563.00",
+  "totalCredits": "466.00",
+  "closingBalance": "72359.70",
+  "note": "Compare dates, debit, credit and balance exactly. Compare narration with all spaces removed (the bank's line wraps make spaces ambiguous).",
+  "rows": [
+    {
+      "date": "05/10/2026",
+      "debit": "20",
+      "credit": null,
+      "balance": "123436.70",
+      "narration": "UPI/DR/877893287921/FRESH BASKET/KKBK/9876500011/g"
+    },
+    {
+      "date": "06/10/2026",
+      "debit": "12",
+      "credit": null,
+      "balance": "123424.70",
+      "narration": "UPI/DR/096792908100/COOKIE JAR/ICIC/bharatpe.9/bre"
+    },
+    {
+      "date": "07/10/2026",
+      "debit": "60",
+      "credit": null,
+      "balance": "123364.70",
+      "narration": "UPI/DR/579383470174/FRESH BASKET/CNRB/q12345678/Pa"
+    },
+    {
+      "date": "08/10/2026",
+      "debit": "45000.00",
+      "credit": null,
+      "balance": "78364.70",
+      "narration": "UPI/DR/190271156768/SAMPLE FRIEND/SBIN/samplefrien"
+    },
+    {
+      "date": "09/10/2026",
+      "debit": "35",
+      "credit": null,
+      "balance": "78329.70",
+      "narration": "UPI/DR/766619345145/SAMPLE MART/HDFC/cityph@icici/"
+    },
+    {
+      "date": "10/10/2026",
+      "debit": "120",
+      "credit": null,
+      "balance": "78209.70",
+      "narration": "UPI/DR/100772837832/METRO TRANSIT/CNRB/cityph@icic"
+    },
+    {
+      "date": "11/10/2026",
+      "debit": "180",
+      "credit": null,
+      "balance": "78029.70",
+      "narration": "UPI/DR/304940326991/CITY PHARMACY/HDFC/paytmqr2810"
+    },
+    {
+      "date": "13/10/2026",
+      "debit": "236.00",
+      "credit": null,
+      "balance": "77793.70",
+      "narration": "DEBIT ATMCard AMC 400000*0000"
+    },
+    {
+      "date": "14/10/2026",
+      "debit": "120",
+      "credit": null,
+      "balance": "77673.70",
+      "narration": "UPI/DR/979262243933/ASHOK TEA/SBIN/bharatpe.9/Pay"
+    },
+    {
+      "date": "15/10/2026",
+      "debit": "240",
+      "credit": null,
+      "balance": "77433.70",
+      "narration": "UPI/DR/916011084364/FRESH BASKET/CNRB/gpay-99887/a"
+    },
+    {
+      "date": "16/10/2026",
+      "debit": "180",
+      "credit": null,
+      "balance": "77253.70",
+      "narration": "UPI/DR/123789914330/ASHOK TEA/YESB/9876500011/UPI"
+    },
+    {
+      "date": "17/10/2026",
+      "debit": "12",
+      "credit": null,
+      "balance": "77241.70",
+      "narration": "UPI/DR/002458921527/METRO TRANSIT/BARB/paytmqr2810"
+    },
+    {
+      "date": "18/10/2026",
+      "debit": null,
+      "credit": "411.00",
+      "balance": "77652.70",
+      "narration": "INTEREST CREDIT"
+    },
+    {
+      "date": "19/10/2026",
+      "debit": "12",
+      "credit": null,
+      "balance": "77640.70",
+      "narration": "UPI/DR/025517160790/RANGOLI SWEETS/CNRB/cityph@ici"
+    },
+    {
+      "date": "21/10/2026",
+      "debit": "350",
+      "credit": null,
+      "balance": "77290.70",
+      "narration": "UPI/DR/111146569777/SUNRISE BAKERS/YESB/samplemart"
+    },
+    {
+      "date": "22/10/2026",
+      "debit": null,
+      "credit": "5.00",
+      "balance": "77295.70",
+      "narration": "UPI/REF/563950032675/CR"
+    },
+    {
+      "date": "23/10/2026",
+      "debit": "35",
+      "credit": null,
+      "balance": "77260.70",
+      "narration": "UPI/DR/735643633639/FRESH BASKET/BARB/bharatpe.9/g"
+    },
+    {
+      "date": "24/10/2026",
+      "debit": "2100",
+      "credit": null,
+      "balance": "75160.70",
+      "narration": "UPI/DR/501421774366/FRESH BASKET/KKBK/freshbask.e/"
+    },
+    {
+      "date": "25/10/2026",
+      "debit": "180",
+      "credit": null,
+      "balance": "74980.70",
+      "narration": "UPI/DR/751049049549/SUNRISE BAKERS/HDFC/paytmqr281"
+    },
+    {
+      "date": "26/10/2026",
+      "debit": "35",
+      "credit": null,
+      "balance": "74945.70",
+      "narration": "UPI/DR/043201718513/METRO TRANSIT/ICIC/gpay-99887/"
+    },
+    {
+      "date": "28/10/2026",
+      "debit": null,
+      "credit": "30.00",
+      "balance": "74975.70",
+      "narration": "UPI/CR/563921805169/SAMPLE STORE/YESB/samplestore/"
+    },
+    {
+      "date": "29/10/2026",
+      "debit": "48",
+      "credit": null,
+      "balance": "74927.70",
+      "narration": "UPI/DR/662773068985/GREEN LEAF GROCERS/KKBK/freshb"
+    },
+    {
+      "date": "30/10/2026",
+      "debit": "95",
+      "credit": null,
+      "balance": "74832.70",
+      "narration": "UPI/DR/133614854058/GREEN LEAF GROCERS/YESB/sample"
+    },
+    {
+      "date": "31/10/2026",
+      "debit": "765",
+      "credit": null,
+      "balance": "74067.70",
+      "narration": "UPI/DR/647031602852/COOKIE JAR/KKBK/paytmqr2810/br"
+    },
+    {
+      "date": "01/11/2026",
+      "debit": null,
+      "credit": "18.00",
+      "balance": "74085.70",
+      "narration": "UPI/CR/938954412625/SAMPLE STORE/YESB/samplestore/"
+    },
+    {
+      "date": "02/11/2026",
+      "debit": "240",
+      "credit": null,
+      "balance": "73845.70",
+      "narration": "UPI/DR/342884973681/SUNRISE BAKERS/HDFC/cityph@ici"
+    },
+    {
+      "date": "03/11/2026",
+      "debit": "180",
+      "credit": null,
+      "balance": "73665.70",
+      "narration": "UPI/DR/868917121876/SAMPLE MART/CNRB/9876500011/gr"
+    },
+    {
+      "date": "05/11/2026",
+      "debit": "48",
+      "credit": null,
+      "balance": "73617.70",
+      "narration": "UPI/DR/256785136904/FRESH BASKET/SBIN/samplemart@h"
+    },
+    {
+      "date": "06/11/2026",
+      "debit": null,
+      "credit": "2.00",
+      "balance": "73619.70",
+      "narration": "UPI/REF/856263215471/CR"
+    },
+    {
+      "date": "07/11/2026",
+      "debit": "480",
+      "credit": null,
+      "balance": "73139.70",
+      "narration": "UPI/DR/066892838383/CITY PHARMACY/SBIN/bharatpe.9/"
+    },
+    {
+      "date": "08/11/2026",
+      "debit": "120",
+      "credit": null,
+      "balance": "73019.70",
+      "narration": "UPI/DR/259533312321/RANGOLI SWEETS/UTIB/cityph@ici"
+    },
+    {
+      "date": "09/11/2026",
+      "debit": "180",
+      "credit": null,
+      "balance": "72839.70",
+      "narration": "UPI/DR/823601395518/CITY PHARMACY/BARB/bharatpe.9/"
+    },
+    {
+      "date": "10/11/2026",
+      "debit": "480",
+      "credit": null,
+      "balance": "72359.70",
+      "narration": "UPI/DR/008989723213/GREEN LEAF GROCERS/SBIN/paytmq"
+    }
+  ]
 }

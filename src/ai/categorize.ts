@@ -1,5 +1,6 @@
 import { CATEGORIES, isCategory, type Category, type RawTxn, type Txn } from '../core/categories';
 import { prepareTxns, unresolvedMerchants } from '../core/pipeline';
+import { aiLabel } from '../core/rules';
 import { loadCache, saveAi, saveUser } from '../data/db';
 import { runLocal } from './run';
 import { SORT_SCHEMA } from './firebase';
@@ -10,14 +11,16 @@ function buildPrompt(merchants: string[]): string {
     'You sort bank-statement merchants into spending categories.',
     `Allowed categories: ${CATEGORIES.filter((c) => c !== 'Income').join(', ')}.`,
     'Use "Other" only if nothing fits. Reply with JSON: {"items":[{"i":<number>,"category":"<category>"}]} with one item per merchant.',
+    'A line may be "name | UPI handle | note"; names and notes are often cut short. UPI notes are abbreviated (groc = groceries, vege = vegetables, recu = recurring, refu = refund, auto = auto-rickshaw).',
+    "If the name is a person rather than a business, use Transfers.",
     'Merchants:',
     ...merchants.map((m, i) => `${i}. ${m}`),
   ].join('\n');
 }
 
 /** Sort one batch on-device. Returns validated categories by index; throws if nothing valid came back. */
-async function classifyBatch(step: string, merchants: string[]): Promise<{ cats: Map<number, Category>; latencyMs: number }> {
-  const r = await runLocal(step, buildPrompt(merchants), SORT_SCHEMA, (raw) => {
+async function classifyBatch(step: string, merchants: string[], labelOf?: (m: string) => string): Promise<{ cats: Map<number, Category>; latencyMs: number }> {
+  const r = await runLocal(step, buildPrompt(labelOf ? merchants.map(labelOf) : merchants), SORT_SCHEMA, (raw) => {
     const items = (raw as { items?: unknown })?.items;
     if (!Array.isArray(items)) throw new Error('Model reply had no items array');
     const cats = new Map<number, Category>();
@@ -39,7 +42,7 @@ export interface AiRunStats { done: number; total: number; failed: number }
  */
 export async function classifyMerchants(
   merchants: string[], onProgress: (s: AiRunStats) => void,
-  opts: { batchSize?: number; step?: string; signal?: AbortSignal; onBatch?: (batch: string[], cats: Map<number, Category>, latencyMs: number) => void } = {},
+  opts: { batchSize?: number; step?: string; signal?: AbortSignal; labelOf?: (m: string) => string; onBatch?: (batch: string[], cats: Map<number, Category>, latencyMs: number) => void } = {},
 ): Promise<{ result: Map<string, Category>; failed: number; failedMerchants: Set<string>; fatal?: string; skipped?: boolean }> {
   const result = new Map<string, Category>();
   const step = opts.step ?? 'sort merchants';
@@ -58,7 +61,7 @@ export async function classifyMerchants(
     if (opts.signal?.aborted) { skipped = true; break; }
     const batch = queue.shift()!;
     try {
-      const { cats, latencyMs } = await (abort ? Promise.race([classifyBatch(step, batch), abort]) : classifyBatch(step, batch));
+      const { cats, latencyMs } = await (abort ? Promise.race([classifyBatch(step, batch, opts.labelOf), abort]) : classifyBatch(step, batch, opts.labelOf));
       batch.forEach((m, i) => result.set(m, cats.get(i) ?? 'Other'));
       stats.done += batch.length;
       singleFailures = 0;
@@ -95,9 +98,8 @@ export const countStats = (txns: Txn[]): SortStats => ({
  * Full sort: rules first, then cached/corrected merchants, then the unresolved unique merchants on-device.
  * With useAI=false (on-device AI unavailable) the rest stay "Other": rules-only, nothing is uploaded.
  */
-export async function categorizeTxns(
-  raw: RawTxn[], useAI: boolean, onProgress: (s: AiRunStats) => void, opts: { signal?: AbortSignal } = {},
-): Promise<{ txns: Txn[]; stats: SortStats; aiError?: string }> {
+/** Rules first, then this laptop's remembered categories (including "checked, left as Other"). */
+export async function prepareSort(raw: RawTxn[]): Promise<{ txns: Txn[]; todo: string[]; labelOf: (m: string) => string }> {
   const txns = prepareTxns(raw);
   const cache = await loadCache();
   for (const t of txns) {
@@ -106,20 +108,29 @@ export async function categorizeTxns(
     if (c.by === 'user') { t.category = c.category; t.source = 'user'; }
     else if (t.source === 'default') { t.category = c.category; t.source = 'cache'; }
   }
+  const labels = new Map<string, string>();
+  for (const t of txns) if (t.source === 'default' && !labels.has(t.merchant)) labels.set(t.merchant, aiLabel(t.description, t.merchant));
+  return { txns, todo: unresolvedMerchants(txns), labelOf: (m) => labels.get(m) ?? m };
+}
+
+/** Applies on-device results to still-unsorted rows (user corrections always win). */
+export function applyAi(txns: Txn[], results: Map<string, Category>): Txn[] {
+  return txns.map((t) => (t.source === 'default' && results.has(t.merchant) ? { ...t, category: results.get(t.merchant)!, source: 'ai' as const } : t));
+}
+
+/** One-shot sort (used by tests and non-live callers). The live UI uses prepareSort + classifyMerchants batches. */
+export async function categorizeTxns(
+  raw: RawTxn[], useAI: boolean, onProgress: (s: AiRunStats) => void, opts: { signal?: AbortSignal; batchSize?: number } = {},
+): Promise<{ txns: Txn[]; stats: SortStats; aiError?: string }> {
+  const prep = await prepareSort(raw);
+  let txns = prep.txns;
   let aiError: string | undefined;
-  const todo = unresolvedMerchants(txns);
-  if (todo.length && useAI) {
-    onProgress({ done: 0, total: todo.length, failed: 0 });
-    const { result, fatal, skipped } = await classifyMerchants(todo, onProgress, { step: 'sort merchants', signal: opts.signal });
+  if (prep.todo.length && useAI) {
+    onProgress({ done: 0, total: prep.todo.length, failed: 0 });
+    const { result, fatal, skipped } = await classifyMerchants(prep.todo, onProgress, { step: 'sort merchants', signal: opts.signal, batchSize: opts.batchSize, labelOf: prep.labelOf });
     aiError = fatal ?? (skipped ? 'Skipped by you' : undefined);
-    const toSave: [string, Category][] = [];
-    for (const t of txns) {
-      if (t.source !== 'default') continue;
-      const c = result.get(t.merchant);
-      if (c) { t.category = c; t.source = 'ai'; }
-    }
-    for (const [m, c] of result) if (c !== 'Other') toSave.push([m, c]);
-    await saveAi(toSave);
+    txns = applyAi(txns, result);
+    await saveAi([...result]); // "Other" is remembered too: checked, so not sent again
   }
   return { txns, stats: countStats(txns), aiError };
 }

@@ -6,7 +6,7 @@ vi.mock('./firebase', () => ({
   getLocalModel: () => ({
     generateContent: async (prompt: string) => {
       const n = prompt.split('\n').filter((l) => /^\d+\. /.test(l)).length;
-      return { response: { inferenceSource: 'on_device', text: () => JSON.stringify({ items: Array.from({ length: n }, (_, i) => ({ i, category: 'Dining' })) }) } };
+      return { response: { inferenceSource: 'on_device', text: () => JSON.stringify({ items: Array.from({ length: n }, (_, i) => ({ i, category: (globalThis as { __aiAnswer?: string }).__aiAnswer ?? 'Dining' })) }) } };
     },
   }),
   getCloudModel: () => { throw new Error('cloud must not be used'); },
@@ -36,6 +36,17 @@ describe('on-device counters have one source of truth', () => {
     expect(t.deviceCalls).toBe(1); // one batch of 3 merchants
     expect(getLog()[0]).toMatchObject({ step: 'sort merchants', ranOn: 'on_device', bytesOut: 0, dataBytes: 0 });
     expect(t.cloudCalls).toBe(0);
+  });
+
+  it('a shop the AI left as Other is remembered and not sent again', async () => {
+    (globalThis as { __aiAnswer?: string }).__aiAnswer = 'Other';
+    const first = await categorizeTxns(raw, true, () => {});
+    expect(first.txns.filter((t) => t.source === 'ai' && t.category === 'Other')).toHaveLength(3);
+    resetLog();
+    const second = await categorizeTxns(raw, true, () => {});
+    expect(logTotals().deviceCalls).toBe(0);
+    expect(second.stats.cache).toBe(3);
+    delete (globalThis as { __aiAnswer?: string }).__aiAnswer;
   });
 
   it('merchants remembered from an earlier run count as "cache", not as new on-device sorting', async () => {

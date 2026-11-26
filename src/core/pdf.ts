@@ -176,6 +176,28 @@ const firstDate = (s: string) => { const tok = s.trim().split(/\s+/)[0] ?? ''; r
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
+ * Some statements print the first description line ("DEBIT ATMCard AMC", "INTEREST CREDIT", "WDL TFR") a few units
+ * above or below the dates. Merge a dateless line within 4.5 units into the adjacent date line, so it is not
+ * attached to the neighbouring row.
+ */
+function mergeNearDateLines(lines: Line[]): Line[] {
+  const isDate = (l: Line) => !!firstDate(l.items[0].str);
+  const out = lines.map((l) => ({ ...l, items: [...l.items] }));
+  const gone = new Set<number>();
+  out.forEach((l, i) => {
+    if (!isDate(l)) return;
+    for (const j of [i - 1, i + 1]) {
+      const n = out[j];
+      if (!n || gone.has(j) || isDate(n) || Math.abs(n.y - l.y) > 4.5 || n.items[0].x <= l.items[0].x + 6) continue;
+      if (/^(statement summary|page no)/i.test(n.text.trim())) continue;
+      l.items.push(...n.items); gone.add(j);
+    }
+    l.items.sort((a, b) => a.x - b.x); l.text = l.items.map((x) => x.str).join(' ');
+  });
+  return out.filter((_, i) => !gone.has(i));
+}
+
+/**
  * Pure function over text items: rows start at a line whose left-most item is a date at the table's left edge.
  * The right-most amount on the date line is the running balance; the other amount is the transaction.
  * Debit or credit comes from the balance chain, cross-checked by amount column positions and WDL/DEP TFR hints.
@@ -186,7 +208,7 @@ export function readHeaderFree(pages: PdfItem[][]): ReadResult | null {
   let summary: PdfSummary | null = null;
   const descRights: number[] = [];
   for (const page of pages) {
-    const lines = toLines(page);
+    const lines = mergeNearDateLines(toLines(page));
     summary = summary ?? parseSummary(lines);
     const dateLines = lines.filter((l) => firstDate(l.items[0].str));
     if (!dateLines.length) continue;

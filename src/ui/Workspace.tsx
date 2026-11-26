@@ -8,8 +8,7 @@ import { PLAN_REQUEST } from '../ai/coach';
 import { CURRENCIES, type ColumnMapping, type Currency, type DateOrder } from '../core/csv';
 import { UNREADABLE_PDF } from '../core/pdf';
 import { buildPacket } from '../core/packet';
-import { clearCache, loadCache } from '../data/db';
-import { prepareTxns } from '../core/pipeline';
+import { clearCache } from '../data/db';
 import { Link, Logo, Modal, Notice, Progress } from './common';
 import { DashboardView, shortDate } from './DashboardView';
 import { kb, money2 } from './format';
@@ -29,6 +28,8 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
 
   // Consume a file or sample handed over from the landing page (once; never stored).
   const [handing, setHanding] = useState(hasHandoff);
+  // Warm the on-device model as soon as /app opens, only if it is already downloaded (never starts a download).
+  useEffect(() => { if (aiConfigured && device.info?.status === 'ready') void warmUp(); }, [aiConfigured, device.info?.status]);
   useEffect(() => {
     const h = takeHandoff();
     if (!h) return;
@@ -38,18 +39,18 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** The "Analyze" click is the user gesture that may start the one-time private AI download. */
+  /** The "Analyze" click is the user gesture that may start the one-time on-device AI download. */
   async function analyze() {
     const st = device.info?.status;
     if (!aiConfigured || !st || st === 'unsupported') {
-      setBasicReason(!aiConfigured ? "Private AI isn't switched on for this copy yet, so we used basic mode." : 'Private AI needs Chrome on a desktop computer, so we used basic mode.');
+      setBasicReason(!aiConfigured ? "On-device AI isn't switched on for this copy yet, so we used basic mode." : 'On-device AI needs Chrome on a desktop computer, so we used basic mode.');
       return ledger.startSort(false);
     }
     if (st === 'ready') { setBasicReason(null); return ledger.startSort(true, warmUp); }
     setDownloading(true);
     const ready = await device.prepare();
     setDownloading(false);
-    setBasicReason(ready ? null : "The private AI couldn't finish setting up, so we used basic mode.");
+    setBasicReason(ready ? null : "The on-device AI couldn't finish setting up, so we used basic mode.");
     return ledger.startSort(ready, ready ? warmUp : undefined);
   }
 
@@ -66,8 +67,8 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
       </header>
 
       <main id="main" className="wrap py-10">
-        {!aiConfigured && ledger.stage !== 'dashboard' && <div className="mb-6"><Notice tone="info" title="Basic mode on this copy">Private AI and savings plans aren't switched on here yet. Sorting with built-in rules and all charts still work. Setup steps are in SETUP.md.</Notice></div>}
-        {aiConfigured && device.info?.status === 'unsupported' && ledger.stage !== 'dashboard' && <div className="mb-6"><Notice tone="info" title="Private AI needs Chrome on a desktop computer">You can still analyse your statement in basic mode. Nothing is uploaded either way.</Notice></div>}
+        {!aiConfigured && ledger.stage !== 'dashboard' && <div className="mb-6"><Notice tone="info" title="Basic mode on this copy">On-device AI and savings plans aren't switched on here yet. Sorting with built-in rules and all charts still work. Setup steps are in SETUP.md.</Notice></div>}
+        {aiConfigured && device.info?.status === 'unsupported' && ledger.stage !== 'dashboard' && <div className="mb-6"><Notice tone="info" title="On-device AI needs Chrome on a desktop computer">You can still analyse your statement in basic mode. Nothing is uploaded either way.</Notice></div>}
         {basicReason && ledger.stage === 'dashboard' && <div className="mb-6"><Notice tone="info">{basicReason}</Notice></div>}
         <AnimatePresence mode="wait">
           <motion.div key={ledger.stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
@@ -85,9 +86,9 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
 
       {ledger.passwordPrompt && <PasswordModal wrong={ledger.passwordPrompt.wrong} busy={ledger.busy} onSubmit={(pw) => void ledger.tryPdf(pw)} onCancel={ledger.cancelPassword} />}
       {downloading && (
-        <Modal title="Setting up private AI" onClose={() => {}}>
+        <Modal title="Setting up on-device AI" onClose={() => {}}>
           <p className="text-muted">This is a one-time download of the AI that runs inside Chrome on your laptop, so your statement never has to leave. It can take a few minutes; we'll continue automatically.</p>
-          <div className="mt-5"><Progress value={(device.progress ?? 0) * 100} label="Private AI download" /></div>
+          <div className="mt-5"><Progress value={(device.progress ?? 0) * 100} label="On-device AI download" /></div>
           <p className="num mt-2 text-sm text-muted">{Math.round((device.progress ?? 0) * 100)}%</p>
         </Modal>
       )}
@@ -244,18 +245,10 @@ function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect
   const dates = raw.map((r) => r.date).sort();
   const multiYear = dates.length > 0 && dates[0].slice(0, 4) !== dates[dates.length - 1].slice(0, 4);
   const b = pdf?.checks.balance, s = pdf?.checks.summary;
-  // Run the rules (and this laptop's remembered categories) before any click, to show what still needs AI.
-  const [need, setNeed] = useState<number | null>(null);
-  useEffect(() => {
-    let live = true;
-    void loadCache().then((cache) => { if (live) setNeed(prepareTxns(raw).filter((t) => t.source === 'default' && !cache.has(t.merchant)).length); });
-    return () => { live = false; };
-  }, [raw]);
   const st = device.info?.status;
   const canAI = aiConfigured && !!st && st !== 'unsupported';
-  // Warm the model in the background only when it is already downloaded (never starts a download).
-  useEffect(() => { if (aiConfigured && st === 'ready') void warmUp(); }, [aiConfigured, st]);
-  const why = !aiConfigured ? "Private AI isn't switched on for this copy of Ledger Zero." : "Private AI needs Chrome on a desktop computer.";
+  const needsDownload = aiConfigured && (st === 'downloadable' || st === 'downloading');
+  const why = !aiConfigured ? "On-device AI isn't switched on for this copy of Ledger Zero, so basic mode will be used." : 'On-device AI needs Chrome on a desktop computer, so basic mode will be used.';
   return (
     <div className="mx-auto max-w-2xl">
       <div className="card p-8">
@@ -310,22 +303,26 @@ function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect
         </details>
 
         {ledger.error && <div className="mt-5"><Notice tone="error">{ledger.error}</Notice></div>}
-        <div className="mt-7 rounded-2xl bg-paper p-5" aria-live="polite">
-          {need === null ? <div className="skeleton h-5 w-2/3" aria-label="Checking which rows are recognised" /> : (
-            <p className="flex items-center gap-2 font-semibold"><Sparkles size={17} className="text-accent" aria-hidden />
-              {need === 0 ? `All ${raw.length} recognised, no AI needed` : `${raw.length - need} of ${raw.length} recognised instantly. ${need} need${need === 1 ? 's' : ''} private AI.`}</p>
+        <div className="mt-7 rounded-2xl bg-paper p-5">
+          {needsDownload ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="btn btn-primary px-6 py-3 text-base" onClick={onAnalyze}><Sparkles size={18} /> Download and analyze</button>
+                <button className="btn btn-ghost" onClick={onBasic}>Use basic mode instead</button>
+                <button className="ml-auto text-sm text-muted hover:text-ink" onClick={ledger.reset}>Choose another file</button>
+              </div>
+              <p className="mt-3 text-sm text-muted">A one-time download of the on-device AI model. It stays on this laptop.</p>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <button className="btn btn-primary px-6 py-3 text-base" onClick={onAnalyze}><Sparkles size={18} /> Analyze my statement</button>
+                <button className="ml-auto text-sm text-muted hover:text-ink" onClick={ledger.reset}>Choose another file</button>
+              </div>
+              <p className="mt-3 text-sm text-muted">Built-in rules sort the shops they know. Gemini Nano, an AI built into your Chrome, sorts the rest on this laptop. Nothing is uploaded.</p>
+              {!canAI && st && <p className="mt-1 text-sm text-warm">{why}</p>}
+            </>
           )}
-          {need !== null && need > 0 && !canAI && <p className="mt-1 text-sm text-muted">{why} In basic mode the {need} stay as Other, and you can change them yourself.</p>}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-            {need === null ? <button className="btn btn-primary px-6 py-3 text-base" disabled>Checking…</button>
-              : need === 0 ? <button className="btn btn-primary px-6 py-3 text-base" onClick={onDirect}>Open my dashboard</button>
-              : !canAI ? <button className="btn btn-primary px-6 py-3 text-base" onClick={onBasic}>Open dashboard (basic mode)</button>
-              : <>
-                  <button className="btn btn-primary px-6 py-3 text-base" onClick={onAnalyze}><Sparkles size={18} /> Sort the {need} with private AI</button>
-                  <span className="text-sm text-muted"><button className="underline underline-offset-2 hover:text-ink" onClick={onBasic}>Skip AI, use basic mode</button> (leaves the {need} as Other)</span>
-                </>}
-            <button className="ml-auto text-sm text-muted hover:text-ink" onClick={ledger.reset}>Choose another file</button>
-          </div>
         </div>
       </div>
     </div>
@@ -348,7 +345,7 @@ function AnalyzingStep({ ledger }: { ledger: Ledger }) {
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent-dark" aria-hidden><Sparkles size={26} className="animate-pulse" /></span>
       <h1 className="display mt-5 text-3xl">Sorting your transactions privately on this laptop…</h1>
       <p className="mt-2 text-muted">
-        {!ledger.usedAI ? 'Applying built-in rules…' : waking ? 'Waking up the private AI (the first time can take a minute)' : `Sorting ${p!.done} of ${p!.total} shops`}
+        {!ledger.usedAI ? 'Applying built-in rules…' : waking ? 'Waking up the on-device AI (the first time can take a minute)' : `Sorting ${p!.done} of ${p!.total} shops`}
         {ledger.usedAI && <span className="num"> · {elapsed}s</span>}
       </p>
       <div className="mt-6"><Progress value={pctv} label="Sorting progress" /></div>

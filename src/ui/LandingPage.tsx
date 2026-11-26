@@ -48,7 +48,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <p className="eyebrow">Private money coaching</p>
             <h1 className="display mt-4 text-[clamp(2.25rem,3.8vw,3.4rem)] leading-[1.08] [text-wrap:balance]">An AI money coach that never sees your transactions.</h1>
-            <p className="mt-5 max-w-xl text-lg text-muted">Your statement is sorted by private AI on your laptop. Only category totals ever reach the cloud, and only when you ask for a savings plan.</p>
+            <p className="mt-5 max-w-xl text-lg text-muted">Your statement is sorted by on-device AI on your laptop. Only category totals ever reach the cloud, and only when you ask for a savings plan.</p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <input ref={input} type="file" accept=".csv,.pdf,text/csv,application/pdf" className="sr-only" aria-label="Choose a bank statement" onChange={(e) => open(e.target.files?.[0])} />
               <button className="btn btn-primary px-6 py-3.5 text-base" onClick={pick}><Upload size={18} /> Drop a bank statement</button>
@@ -69,7 +69,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
           <ol className="grid gap-5 md:grid-cols-3">
             {[
               [Upload, 'Drop your statement', 'A CSV or PDF from your bank. Password-protected PDFs open right in this tab.'],
-              [Sparkles, 'Private AI sorts it', 'AI built into Chrome sorts every transaction on your laptop and spots recurring charges.'],
+              [Sparkles, 'On-device AI sorts it', 'AI built into Chrome sorts every transaction on your laptop and spots recurring charges.'],
               [PiggyBank, 'Get your savings plan', 'Set a goal. Only your category totals are shared to write a plan you can act on this month.'],
             ].map(([Icon, t, d], i) => <Feature key={t as string} icon={Icon as typeof Upload} n={i + 1} title={t as string} body={d as string} />)}
           </ol>
@@ -120,7 +120,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
 
 const FAQ: [string, string][] = [
   ['Is it free?', 'Yes. There is no sign-up, no subscription and no ads.'],
-  ['Which browsers work?', 'Chrome on a desktop or laptop computer gives you the private AI. Other browsers still get basic sorting with built-in rules and all the charts.'],
+  ['Which browsers work?', 'Chrome on a desktop or laptop computer gives you the on-device AI. Other browsers still get basic sorting with built-in rules and all the charts.'],
   ['Where does my file go?', 'Nowhere. It is read inside this browser tab. When you ask for a savings plan, only category totals (for example, dining per month) are sent, and you can see exactly what before you click.'],
   ['Do you store anything?', 'Only on your own laptop: the categories you corrected, so we remember them next time. You can erase that at any time with "Forget everything on this laptop".'],
   ['Which files work?', 'CSV exports from most banks and text-based PDF statements, including password-protected ones. Scanned PDFs and Excel files are not supported.'],

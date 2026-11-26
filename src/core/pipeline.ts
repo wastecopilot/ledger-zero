@@ -1,12 +1,15 @@
 import type { RawTxn, Txn } from './categories';
 import { normalizeMerchant } from './merchant';
-import { ruleCategory } from './rules';
+import { narrationRule, ruleCategory } from './rules';
 
 /** Normalize merchants and apply the rules engine. Unresolved rows start as "Other" / source "default". */
 export function prepareTxns(raw: RawTxn[]): Txn[] {
   return raw.map((r) => {
     const merchant = normalizeMerchant(r.description);
-    const cat = ruleCategory(merchant, r.amount);
+    const byName = ruleCategory(merchant, r.amount);
+    const byNarration = narrationRule(r.description, r.amount);
+    // credits: a person (Transfers) or a refund note beats the generic Income default
+    const cat = r.amount > 0 ? (byNarration === 'Transfers' || byNarration === 'Income' ? byNarration : byName) : (byName ?? byNarration);
     return { ...r, merchant, category: cat ?? 'Other', source: cat ? 'rules' : 'default' };
   });
 }

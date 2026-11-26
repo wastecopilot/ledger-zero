@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { categorizeTxns, correctMerchant, countStats, type AiRunStats, type SortStats } from '../ai/categorize';
+import { applyAi, classifyMerchants, correctMerchant, countStats, prepareSort, type AiRunStats } from '../ai/categorize';
+import { saveAi } from '../data/db';
 import { resetLog } from '../ai/routingLog';
 import { friendlyError } from '../ai/errors';
 import type { Category, RawTxn, Txn } from '../core/categories';
@@ -22,7 +23,10 @@ export function useLedger() {
   const [flipped, setFlipped] = useState(false);
   const [currency, setCurrency] = useState<Currency>('USD');
   const [txns, setTxns] = useState<Txn[]>([]);
-  const [stats, setStats] = useState<SortStats | null>(null);
+  // Counters are derived from the rows themselves: one source of truth.
+  const stats = useMemo(() => (txns.length ? countStats(txns) : null), [txns]);
+  /** Live on-device sorting shown as a banner on the dashboard. */
+  const [live, setLive] = useState<{ total: number; done: number; running: boolean; dismissed?: boolean } | null>(null);
   const [progress, setProgress] = useState<AiRunStats | null>(null);
   const [usedAI, setUsedAI] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -32,7 +36,7 @@ export function useLedger() {
   const pdfBytes = useRef<Uint8Array | null>(null);
   setDisplayCurrency(currency);
 
-  const fresh = (name: string) => { resetLog(); setFileName(name); setTxns([]); setStats(null); setAiError(null); setError(null); setPdf(null); setParse(null); };
+  const fresh = (name: string) => { resetLog(); setFileName(name); setTxns([]); setAiError(null); setError(null); setPdf(null); setParse(null); };
 
   const afterParse = (p: ParseResult) => {
     setParse(p); setError(null); setCurrency(p.currency);
@@ -87,18 +91,36 @@ export function useLedger() {
   }, [parse, pdf, flipped]);
 
   const abortRef = useRef<AbortController | null>(null);
-  /** prep runs first (e.g. model warm-up) while the screen shows "Waking up the private AI". */
+  /**
+   * Opens the dashboard at once with rules and remembered categories, then lets the on-device model sort the
+   * remaining shops in small batches, updating rows live. Never sends anything to the cloud for sorting.
+   */
   const startSort = useCallback(async (useAI: boolean, prep?: () => Promise<unknown>) => {
-    setStage('sorting'); setProgress(null); setAiError(null); setUsedAI(useAI);
+    setAiError(null); setUsedAI(useAI); setLive(null); setError(null);
     const ac = new AbortController(); abortRef.current = ac;
     try {
-      if (useAI && prep) await Promise.race([prep().catch(() => undefined), new Promise((r) => ac.signal.addEventListener('abort', r, { once: true }))]);
-      const r = await categorizeTxns(raw, useAI, setProgress, { signal: ac.signal });
-      setTxns(r.txns); setStats(r.stats); setAiError(r.aiError ?? null); setStage('dashboard');
+      const { txns: base, todo, labelOf } = await prepareSort(raw);
+      setTxns(base); setStage('dashboard');
+      if (!useAI || !todo.length) return;
+      setLive({ total: todo.length, done: 0, running: true });
+      const aborted = new Promise((r) => ac.signal.addEventListener('abort', r, { once: true }));
+      if (prep) await Promise.race([prep().catch(() => undefined), aborted]);
+      const { fatal, skipped } = await classifyMerchants(todo, (p: AiRunStats) => setLive((l) => (l ? { ...l, done: p.done } : l)), {
+        step: 'sort merchants', batchSize: 8, labelOf, signal: ac.signal,
+        onBatch: (batch, cats) => {
+          const results = new Map(batch.map((m, i) => [m, cats.get(i) ?? 'Other'] as const));
+          setTxns((prev) => applyAi(prev, results));
+          void saveAi([...results]); // includes "checked, left as Other"
+        },
+      });
+      setAiError(fatal ?? (skipped ? 'Skipped by you' : null));
     } catch (e) {
       setError(friendlyError(e)); setStage('review');
+    } finally {
+      setLive((l) => (l ? { ...l, running: false } : l));
     }
   }, [raw]);
+  const dismissLive = useCallback(() => setLive((l) => (l ? { ...l, dismissed: true } : l)), []);
 
   /** Stop the on-device sort; unsorted rows stay "Other". Never falls back to the cloud. */
   const skipRest = useCallback(() => abortRef.current?.abort(), []);
@@ -106,17 +128,16 @@ export function useLedger() {
   const correct = useCallback(async (merchant: string, category: Category) => {
     const next = await correctMerchant(txns, merchant, category);
     setTxns(next);
-    setStats(countStats(next));
-  }, [txns]);
+      }, [txns]);
 
-  const reset = useCallback(() => { resetLog(); pdfBytes.current = null; setPasswordPrompt(null); setStage('landing'); setParse(null); setPdf(null); setTxns([]); setStats(null); setError(null); setAiError(null); }, []);
+  const reset = useCallback(() => { abortRef.current?.abort(); setLive(null); resetLog(); pdfBytes.current = null; setPasswordPrompt(null); setStage('landing'); setParse(null); setPdf(null); setTxns([]); setError(null); setAiError(null); }, []);
 
   const recurring = useMemo(() => detectRecurring(txns), [txns]);
   const summary = useMemo(() => aggregate(txns, recurring), [txns, recurring]);
 
   return {
     stage, fileName, parse, pdf, flipped, setFlipped, currency, setCurrency, setDateOrder, raw, txns, stats, progress, usedAI, aiError, error, busy,
-    passwordPrompt, tryPdf, skipRest, cancelPassword, loadText, loadFile, applyMapping, startSort, correct, reset, recurring, summary,
+    passwordPrompt, tryPdf, skipRest, live, dismissLive, cancelPassword, loadText, loadFile, applyMapping, startSort, correct, reset, recurring, summary,
   };
 }
 export type Ledger = ReturnType<typeof useLedger>;
