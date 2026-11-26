@@ -4,6 +4,7 @@ export interface Recurring {
   merchant: string; category: Category; monthly: number; annual: number;
   occurrences: number; months: number; lastDate: string;
 }
+const NOT_SUBS: Category[] = ['Fees', 'Transfers', 'Income', 'Housing', 'Utilities'];
 const dayNum = (iso: string) => Math.floor(Date.parse(iso + 'T00:00:00Z') / 86400000);
 const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
@@ -11,7 +12,7 @@ const median = (a: number[]) => { const s = [...a].sort((x, y) => x - y); const 
 export function detectRecurring(txns: Txn[]): Recurring[] {
   const groups = new Map<string, Txn[]>();
   for (const t of txns) {
-    if (t.amount >= 0 || t.category === 'Transfers' || t.category === 'Income') continue;
+    if (t.amount >= 0 || NOT_SUBS.includes(t.category)) continue; // bills, fees and transfers are never subscriptions
     const g = groups.get(t.merchant) ?? [];
     g.push(t); groups.set(t.merchant, g);
   }
@@ -41,5 +42,4 @@ export function detectRecurring(txns: Txn[]): Recurring[] {
   return out.sort((a, b) => b.monthly - a.monthly);
 }
 
-const NOT_SUBS: Category[] = ['Housing', 'Utilities', 'Transfers', 'Income'];
 export const isSubscription = (r: Recurring) => !NOT_SUBS.includes(r.category);

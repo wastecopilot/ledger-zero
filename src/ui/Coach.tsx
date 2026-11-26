@@ -84,7 +84,7 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
 
       {err && <Notice tone="error" title="The cloud call did not complete">{err} <button className="ml-1 underline" onClick={() => void send(busy === 'ask' || (!plan && answer) ? 'ask' : 'plan')}>Retry</button></Notice>}
 
-      {plan && <PlanView r={plan} />}
+      {plan && <PlanView r={plan} short={packet.shortStatement} days={packet.periodDays} />}
 
       <div className="border-t border-line pt-6">
         <h3 className="font-semibold">Ask a question</h3>
@@ -104,12 +104,25 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 rounded-2xl bg-paper p-4">
             <p className="text-sm text-muted">You asked: {answer.q}</p>
             <p className="mt-2">{answer.r.data.answer}</p>
-            {answer.r.data.caveats.length > 0 && <ul className="mt-2 list-disc pl-5 text-sm text-muted">{answer.r.data.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}
+            <Caveats items={answer.r.data.caveats} short={qPacket.shortStatement} days={qPacket.periodDays} />
             <Meta r={answer.r} />
           </motion.div>
         )}
       </div>
     </section>
+  );
+}
+
+/** Model caveats without duplicates of what the app says itself, then the code-side notes. */
+const DUP = /financial advi|professional advi|not (a )?(licensed|certified)|statement (is |was )?(short|brief|only)|short statement|\b\d+[- ]days?\b|month-to-month|trend|limited (data|period|history)/i;
+function Caveats({ items, short, days }: { items: string[]; short: boolean; days: number }) {
+  const kept = items.filter((c) => !DUP.test(c));
+  return (
+    <div className="mt-2 space-y-1 text-sm text-muted">
+      {kept.length > 0 && <ul className="list-disc pl-5">{kept.map((c) => <li key={c}>{c}</li>)}</ul>}
+      {short && <p>Short statement ({days} days): treat this as rough guidance.</p>}
+      <p className="text-xs">Not professional financial advice.</p>
+    </div>
   );
 }
 
@@ -144,7 +157,7 @@ function FullRequest({ req, packet }: { req: CloudRequest; packet: CloudPacket }
   );
 }
 
-function PlanView({ r }: { r: RunResult<Plan> }) {
+function PlanView({ r, short, days }: { r: RunResult<Plan>; short: boolean; days: number }) {
   const p = r.data;
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
@@ -161,7 +174,7 @@ function PlanView({ r }: { r: RunResult<Plan> }) {
         <h4 className="font-semibold">Your 30-day plan</h4>
         <ol className="mt-2 space-y-2">{p.thirtyDayPlan.map((w) => <li key={w.week + w.action} className="flex gap-3 text-sm"><span className="w-20 shrink-0 font-semibold text-warm">{w.week}</span><span>{w.action}</span></li>)}</ol>
       </div>
-      {p.caveats.length > 0 && <ul className="list-disc pl-5 text-sm text-muted">{p.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}
+      <Caveats items={p.caveats} short={short} days={days} />
       <Meta r={r} />
     </motion.div>
   );

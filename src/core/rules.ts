@@ -4,6 +4,7 @@ const R: Array<[RegExp, Category]> = [
   [/\(UPI P2P\)|\bATM WDL\b|\bATM CASH\b/, 'Transfers'],
   [/\bATMCARD AMC\b/, 'Fees'],
   [/\b(INTEREST CREDIT|SALARY)\b/, 'Income'],
+  [/\b(WIRELESS|VZW|VERIZON|T-MOBILE|TMOBILE|COMCAST|XFINITY|SPECTRUM|INTERNET|FIBER|WATER|SEWER|ELECTRIC|ENERGY|AIRTEL|JIO)\b|\bCITY OF\b.*\b(WATER|UTIL\w*|SEWER|POWER)\b/, 'Utilities'],
   [/\b(SWIGGY|ZOMATO)\b/, 'Dining'],
   [/\b(BIGBASKET|BLINKIT|ZEPTO|MORE RETAIL|MORE SUPERMARKET)\b/, 'Groceries'],
   [/\b(FLIPKART|MYNTRA)\b/, 'Shopping'],

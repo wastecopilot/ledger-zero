@@ -94,8 +94,18 @@ describe('payload guard', () => {
     const p = buildPacket(half, goal, 'USD');
     expect(p.periodDays).toBe(15);
     expect(p.monthCount).toBe(0.5);
-    expect(p.avgMonthlySpend).toBe(608.75); // 300 / (15 / 30.4375)
+    expect(p.avgMonthlySpend).toBe(609); // 300 / (15 / 30.4375), whole units
+    expect(p.shortStatement).toBe(true);
+    expect(() => validatePacket({ ...p, shortStatement: 'yes' })).toThrow(PayloadGuardError);
+    expect(() => validatePacket({ ...p, avgMonthlySpend: 608.75 })).toThrow(PayloadGuardError);
+    expect(Object.values(p.categoryMonthlyAvg).every(Number.isInteger)).toBe(true);
     expect(() => validatePacket({ ...p, periodDays: 15.5 })).toThrow(PayloadGuardError);
+  });
+  it('utility keywords are Utilities and fees/bills are never subscriptions', () => {
+    for (const m of ['VERIZON WIRELESS', 'VZW WEBPAY', 'COMCAST CABLE', 'CITY OF AUSTIN WATER', 'METRO FIBER', 'AIRTEL PREPAID', 'GREEN ENERGY CO']) expect(ruleCategory(m, -50)).toBe('Utilities');
+    const t = prepareTxns([mk('MONTHLY MAINTENANCE FEE', '2025-01-05', -12), mk('MONTHLY MAINTENANCE FEE', '2025-02-05', -12), mk('MONTHLY MAINTENANCE FEE', '2025-03-05', -12),
+      mk('VERIZON WIRELESS', '2025-01-20', -72), mk('VERIZON WIRELESS', '2025-02-20', -72), mk('NETFLIX', '2025-01-03', -15.49), mk('NETFLIX', '2025-02-03', -15.49)]);
+    expect(detectRecurring(t).map((r) => r.merchant)).toEqual(['NETFLIX']);
   });
   it('blocks extra fields', () => {
     const p = { ...buildPacket(s, goal, 'USD'), merchants: ['NETFLIX'] };
