@@ -82,26 +82,30 @@ describe('payload guard', () => {
   const s = aggregate(prepareTxns([mk('NETFLIX', '2025-01-03', -15.49), mk('ACME PAYROLL', '2025-01-15', 3000)]), []);
   const goal = { monthlySavingsTarget: 500, purchase: { amount: 1200, month: '2026-03' } };
   it('accepts a clean packet', () => {
-    const p = buildPacket(s, goal, 'Can I afford a $1,200 trip in March?');
+    const p = buildPacket(s, goal, 'USD', 'Can I afford a $1,200 trip in March?');
     expect(validatePacket(p, ['NETFLIX']).v).toBe(1);
     expect(packetBytes(p)).toBeGreaterThan(50);
   });
   it('blocks extra fields', () => {
-    const p = { ...buildPacket(s, goal), merchants: ['NETFLIX'] };
+    const p = { ...buildPacket(s, goal, 'USD'), merchants: ['NETFLIX'] };
     expect(() => validatePacket(p)).toThrow(PayloadGuardError);
   });
   it('blocks unknown categories and unrounded numbers', () => {
-    const p = buildPacket(s, goal);
+    const p = buildPacket(s, goal, 'USD');
     expect(() => validatePacket({ ...p, categoryMonthlyAvg: { Netflix: 1 } })).toThrow(PayloadGuardError);
     expect(() => validatePacket({ ...p, avgMonthlySpend: 12.3456 })).toThrow(PayloadGuardError);
   });
+  it('allows only the four currency codes', () => {
+    expect(validatePacket(buildPacket(s, goal, 'INR')).currency).toBe('INR');
+    expect(() => validatePacket({ ...buildPacket(s, goal, 'USD'), currency: 'JPY' })).toThrow(PayloadGuardError);
+  });
   it('blocks bad month labels', () => {
-    const p = buildPacket(s, goal);
+    const p = buildPacket(s, goal, 'USD');
     expect(() => validatePacket({ ...p, monthly: [{ month: '2025-01-03', spend: 1, income: 1 }] })).toThrow(PayloadGuardError);
   });
   it('blocks risky questions', () => {
-    expect(() => validatePacket(buildPacket(s, goal, 'my card 4111111111111111'))).toThrow(PayloadGuardError);
-    expect(() => validatePacket(buildPacket(s, goal, 'x'.repeat(301)))).toThrow(PayloadGuardError);
-    expect(() => validatePacket(buildPacket(s, goal, 'Should I cancel netflix?'), ['NETFLIX'])).toThrow(PayloadGuardError);
+    expect(() => validatePacket(buildPacket(s, goal, 'USD', 'my card 4111111111111111'))).toThrow(PayloadGuardError);
+    expect(() => validatePacket(buildPacket(s, goal, 'USD', 'x'.repeat(301)))).toThrow(PayloadGuardError);
+    expect(() => validatePacket(buildPacket(s, goal, 'USD', 'Should I cancel netflix?'), ['NETFLIX'])).toThrow(PayloadGuardError);
   });
 });

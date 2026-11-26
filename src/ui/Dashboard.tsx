@@ -6,7 +6,7 @@ import { isSubscription } from '../core/recurring';
 import { loadSelfTest } from '../data/selftest';
 import { Coach } from './Coach';
 import { Link, Notice } from './common';
-import { CAT_COLORS, money, money2, monthLabel, pct } from './format';
+import { CAT_COLORS, money, money2, moneyCompact, monthLabel, pct } from './format';
 import type { Ledger } from './useLedger';
 
 const SRC = { rules: 'Rules', ai: 'On-device AI', user: 'You', default: 'Unsorted' } as const;
@@ -56,7 +56,7 @@ export function Dashboard({ ledger, aiConfigured }: { ledger: Ledger; aiConfigur
         <section className="card p-6" aria-labelledby="tr-h">
           <h2 id="tr-h" className="font-semibold">Monthly trend</h2>
           <div role="img" aria-label={`Bar chart of income and spend for ${s.months.length} months`} className="mt-4 h-60">
-            <ResponsiveContainer><BarChart data={trend}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e0d4" /><XAxis dataKey="month" tickLine={false} /><YAxis tickFormatter={(v) => `$${Math.round(v / 100) / 10}k`} tickLine={false} axisLine={false} width={48} />
+            <ResponsiveContainer><BarChart data={trend}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e0d4" /><XAxis dataKey="month" tickLine={false} /><YAxis tickFormatter={(v) => moneyCompact(Number(v))} tickLine={false} axisLine={false} width={64} />
               <Tooltip formatter={(v) => money2(Number(v))} /><Legend />
               <Bar dataKey="Income" fill="#0f6b5c" radius={[6, 6, 0, 0]} isAnimationActive={false} /><Bar dataKey="Spend" fill="#c76a2b" radius={[6, 6, 0, 0]} isAnimationActive={false} />
             </BarChart></ResponsiveContainer>

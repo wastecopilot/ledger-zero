@@ -7,9 +7,9 @@ import type { RunResult } from '../ai/run';
 import { buildPacket, packetBytes, validatePacket, type CloudPacket } from '../core/packet';
 import type { Ledger } from './useLedger';
 import { Notice, RanOnBadge } from './common';
-import { kb, money } from './format';
+import { currencySymbol, kb, money } from './format';
 
-const num = (s: string) => { const n = parseFloat(s.replace(/[$,]/g, '')); return Number.isFinite(n) && n >= 0 ? n : null; };
+const num = (s: string) => { const n = parseFloat(s.replace(/[$₹€£,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n : null; };
 
 export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: boolean }) {
   const [target, setTarget] = useState('');
@@ -35,9 +35,9 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
     const amount = num(pAmt);
     return { monthlySavingsTarget: num(target), purchase: amount != null && amount > 0 && /^\d{4}-\d{2}$/.test(pMonth) ? { amount, month: pMonth } : null };
   }, [target, pAmt, pMonth]);
-  const packet: CloudPacket = useMemo(() => buildPacket(ledger.summary, goal), [ledger.summary, goal]);
+  const packet: CloudPacket = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency), [ledger.summary, goal, ledger.currency]);
   const qTrim = question.trim();
-  const qPacket: CloudPacket = useMemo(() => buildPacket(ledger.summary, goal, qTrim || undefined), [ledger.summary, goal, qTrim]);
+  const qPacket: CloudPacket = useMemo(() => buildPacket(ledger.summary, goal, ledger.currency, qTrim || undefined), [ledger.summary, goal, ledger.currency, qTrim]);
   const guard = (p: CloudPacket) => { try { validatePacket(p, merchants); return null; } catch (e) { return e instanceof Error ? e.message : String(e); } };
   const planGuard = guard(packet);
   const qGuard = qTrim ? guard(qPacket) : null;
@@ -55,7 +55,7 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
     <section className="card space-y-6 p-6" aria-labelledby="coach-h">
       <div>
         <h2 id="coach-h" className="display text-2xl">Cloud coach</h2>
-        <p className="mt-1 text-sm text-muted">Gemini writes the plan from anonymous totals only. It never sees a transaction.</p>
+        <p className="mt-1 text-sm text-muted">Gemini writes the plan from anonymous totals only, in your statement's currency. It never sees a transaction.</p>
       </div>
 
       {!aiConfigured && <Notice tone="warn" title="Firebase keys missing, see SETUP.md">The cloud coach is switched off until keys are added.</Notice>}
@@ -63,8 +63,8 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
       {aiConfigured && !online && <Notice tone="info" title="You're offline">Sorting still works on your laptop. The savings plan needs a connection. <button className="underline" onClick={() => setOnline(navigator.onLine)}>Retry</button></Notice>}
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div><label className="label" htmlFor="g-target">Monthly savings target ($)</label><input id="g-target" className="input num" inputMode="decimal" placeholder="e.g. 500" value={target} onChange={(e) => setTarget(e.target.value)} /></div>
-        <div><label className="label" htmlFor="g-amt">Planned purchase ($, optional)</label><input id="g-amt" className="input num" inputMode="decimal" placeholder="e.g. 1200" value={pAmt} onChange={(e) => setPAmt(e.target.value)} /></div>
+        <div><label className="label" htmlFor="g-target">Monthly savings target ({currencySymbol()})</label><input id="g-target" className="input num" inputMode="decimal" placeholder="e.g. 500" value={target} onChange={(e) => setTarget(e.target.value)} /></div>
+        <div><label className="label" htmlFor="g-amt">Planned purchase ({currencySymbol()}, optional)</label><input id="g-amt" className="input num" inputMode="decimal" placeholder="e.g. 1200" value={pAmt} onChange={(e) => setPAmt(e.target.value)} /></div>
         <div><label className="label" htmlFor="g-month">Purchase month</label><input id="g-month" type="month" className="input" value={pMonth} onChange={(e) => setPMonth(e.target.value)} /></div>
       </div>
 
@@ -89,7 +89,7 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
         <h3 className="font-semibold">Ask a question</h3>
         <label className="label mt-2" htmlFor="q">Max 300 characters. Don't include merchant names or long numbers.</label>
         <div className="flex flex-wrap gap-2">
-          <input id="q" className="input flex-1" maxLength={300} placeholder="Can I afford a $1,200 trip in March?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <input id="q" className="input flex-1" maxLength={300} placeholder="Can I afford a 1,200 trip in March?" value={question} onChange={(e) => setQuestion(e.target.value)} />
           <button className="btn btn-primary" disabled={!canSend || busy !== null || !qTrim || !!qGuard} onClick={() => void send('ask')}>{busy === 'ask' ? 'Asking…' : 'Ask Gemini'}</button>
         </div>
         {qGuard && <div className="mt-2"><Notice tone="error">{qGuard}</Notice></div>}

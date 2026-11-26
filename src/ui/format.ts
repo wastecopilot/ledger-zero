@@ -1,8 +1,20 @@
 import type { Category } from '../core/categories';
+import type { Currency } from '../core/csv';
 
-export const money = (n: number, digits = 0) =>
-  (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** The one place money is formatted. INR uses en-IN grouping (1,19,747). */
+export function formatMoney(n: number, currency: Currency, digits = 0, compact = false): string {
+  const locale = currency === 'INR' ? 'en-IN' : currency === 'GBP' ? 'en-GB' : currency === 'EUR' ? 'en-IE' : 'en-US';
+  return new Intl.NumberFormat(locale, {
+    style: 'currency', currency, minimumFractionDigits: compact ? 0 : digits, maximumFractionDigits: compact ? 1 : digits,
+    ...(compact ? { notation: 'compact' as const } : {}),
+  }).format(n);
+}
+let displayCurrency: Currency = 'USD';
+export const setDisplayCurrency = (c: Currency) => { displayCurrency = c; };
+export const currencySymbol = () => formatMoney(0, displayCurrency).replace(/[\d.,\s]/g, '');
+export const money = (n: number, digits = 0) => formatMoney(n, displayCurrency, digits);
 export const money2 = (n: number) => money(n, 2);
+export const moneyCompact = (n: number) => formatMoney(n, displayCurrency, 0, true);
 export const pct = (n: number) => `${Math.round(n)}%`;
 export const monthLabel = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);

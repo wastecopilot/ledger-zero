@@ -4,10 +4,11 @@ import type { Ledger } from './useLedger';
 import type { DeviceState } from './useDevice';
 import { DevicePanel, Notice } from './common';
 import { money2 } from './format';
-import type { ColumnMapping } from '../core/csv';
+import { CURRENCIES, type ColumnMapping, type Currency, type DateOrder } from '../core/csv';
+import { PasswordModal } from './PasswordModal';
 
 const STEPS = [
-  ['Drop a statement', 'Load a bank CSV. It is read right here in your browser tab and is never uploaded.'],
+  ['Drop a statement', 'Load a bank CSV or text PDF (password-protected is fine). It is read right here in your browser tab and is never uploaded.'],
   ['Your laptop sorts it', "Chrome's built-in Gemini Nano, reached through Firebase AI Logic, sorts every transaction and spots recurring charges."],
   ['Get a plan from anonymous totals', 'Only category totals, like "Dining: $412 a month", can go to Gemini for a savings plan, and only when you click send.'],
 ];
@@ -18,12 +19,7 @@ export function Landing({ ledger, device, aiConfigured }: { ledger: Ledger; devi
   const [over, setOver] = useState(false);
   const [loadingSample, setLoadingSample] = useState(false);
 
-  const readFile = (f: File | undefined) => {
-    if (!f) return;
-    const r = new FileReader();
-    r.onload = () => ledger.loadText(f.name, String(r.result ?? ''));
-    r.readAsText(f);
-  };
+  const readFile = (f: File | undefined) => { if (f) void ledger.loadFile(f); };
   async function useSample() {
     setLoadingSample(true);
     try { const res = await fetch('/sample-statement.csv'); ledger.loadText('sample-statement.csv', await res.text()); } finally { setLoadingSample(false); }
@@ -54,9 +50,10 @@ export function Landing({ ledger, device, aiConfigured }: { ledger: Ledger; devi
         onDrop={(e) => { e.preventDefault(); setOver(false); readFile(e.dataTransfer.files[0]); }}
         className={`mt-8 rounded-3xl border-2 border-dashed p-10 text-center transition-colors ${over ? 'border-accent bg-accent-soft' : 'border-line bg-card'}`}
       >
-        <p className="display text-2xl">Drop your bank statement CSV here</p>
+        <p className="display text-2xl">Drop your bank statement here</p>
+        <p className="mt-1 text-sm text-muted">CSV or text-based PDF. Scanned PDFs and Excel files are not supported.</p>
         <p className="mt-1 text-sm text-muted">Stays in this tab. Nothing is uploaded.</p>
-        <input ref={input} type="file" accept=".csv,text/csv" className="sr-only" aria-label="Choose a CSV file" onChange={(e) => readFile(e.target.files?.[0])} />
+        <input ref={input} type="file" accept=".csv,.pdf,text/csv,application/pdf" className="sr-only" aria-label="Choose a CSV or PDF statement" onChange={(e) => readFile(e.target.files?.[0])} />
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <button className="btn btn-primary" onClick={() => input.current?.click()}>Choose a file</button>
           <button className="btn btn-ghost" disabled={loadingSample} onClick={() => void useSample()}>Use a sample statement file</button>
@@ -64,6 +61,8 @@ export function Landing({ ledger, device, aiConfigured }: { ledger: Ledger; devi
         <p className="mt-3 text-xs text-muted">The sample is a synthetic, fictional CSV. It is processed for real, exactly like your own file.</p>
       </div>
       {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
+      {ledger.busy && !ledger.passwordPrompt && <p className="mt-4 text-center text-sm text-muted" aria-live="polite">Reading the PDF in your browser…</p>}
+      {ledger.passwordPrompt && <PasswordModal wrong={ledger.passwordPrompt.wrong} busy={ledger.busy} onSubmit={(pw) => void ledger.tryPdf(pw)} onCancel={ledger.cancelPassword} />}
     </div>
   );
 }
@@ -83,6 +82,7 @@ function Mapping({ ledger }: { ledger: Ledger }) {
     <div className="mx-auto max-w-2xl px-6 py-12">
       <h1 className="display text-3xl">Which columns are which?</h1>
       <p className="mt-2 text-muted">I could not tell automatically. Pick the columns from {ledger.fileName}.</p>
+      {ledger.error && <div className="mt-4"><Notice tone="warn">{ledger.error}</Notice></div>}
       <div className="card mt-6 grid gap-4 p-6 md:grid-cols-2">
         <Sel k="date" label="Date" /><Sel k="description" label="Description" />
         <Sel k="amount" label="Amount (one column)" optional /><span />
@@ -97,14 +97,30 @@ function Mapping({ ledger }: { ledger: Ledger }) {
 }
 
 function Review({ ledger, device, aiConfigured }: { ledger: Ledger; device: DeviceState; aiConfigured: boolean }) {
-  const { parse, raw, flipped, error } = ledger;
+  const { parse, pdf, raw, flipped, error } = ledger;
   const status = device.info?.status;
   const dates = raw.map((r) => r.date).sort();
   const canAI = aiConfigured && status === 'ready';
   return (
     <div className="mx-auto max-w-3xl space-y-5 px-6 py-12">
       <h1 className="display text-3xl">Ready to sort {raw.length} transactions</h1>
-      <p className="text-muted">{ledger.fileName} · {dates[0]} to {dates[dates.length - 1]}{parse && parse.skipped > 0 ? ` · ${parse.skipped} unreadable rows skipped` : ''}</p>
+      <p className="text-muted">{ledger.fileName} · {dates[0]} to {dates[dates.length - 1]}{!pdf && parse && parse.skipped > 0 ? ` · ${parse.skipped} unreadable rows skipped` : ''}</p>
+
+      <div className="card grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <Info label="Format" value={pdf ? pdf.layout : `CSV · ${[parse?.mapping?.date, parse?.mapping?.description, parse?.mapping?.amount ?? [parse?.mapping?.debit, parse?.mapping?.credit].filter(Boolean).join(' / ')].filter(Boolean).join(', ')}`} />
+        <Info label="Rows" value={String(raw.length)} />
+        <div><label className="label" htmlFor="cur">Currency</label>
+          <select id="cur" className="input" value={ledger.currency} onChange={(e) => ledger.setCurrency(e.target.value as Currency)}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+        {pdf ? <Info label="Date order" value="Day first (from PDF)" /> : (
+          <div><label className="label" htmlFor="dord">Date order</label>
+            {parse?.dateAmbiguous ? (
+              <select id="dord" className="input" value={parse.dateOrder} onChange={(e) => ledger.setDateOrder(e.target.value as DateOrder)}>
+                <option value="MDY">Month first (MM/DD)</option><option value="DMY">Day first (DD/MM)</option></select>
+            ) : <p id="dord" className="text-sm font-semibold">{parse?.dateOrder === 'DMY' ? 'Day first (DD/MM)' : 'Month first (MM/DD)'}</p>}
+          </div>
+        )}
+      </div>
+      {pdf && <PdfChecksView pdf={pdf} />}
 
       {parse?.mostlyPositive && (
         <label className="card flex cursor-pointer items-start gap-3 p-4">
@@ -136,6 +152,25 @@ function Review({ ledger, device, aiConfigured }: { ledger: Ledger; device: Devi
         <button className="btn btn-ghost" onClick={() => void ledger.startSort(false)}>Sort with rules only</button>
         <button className="btn btn-ghost" onClick={ledger.reset}>Choose another file</button>
       </div>
+    </div>
+  );
+}
+
+const Info = ({ label, value }: { label: string; value: string }) => (
+  <div><p className="label">{label}</p><p className="text-sm font-semibold">{value}</p></div>
+);
+
+function PdfChecksView({ pdf }: { pdf: NonNullable<Ledger['pdf']> }) {
+  const b = pdf.checks.balance, s = pdf.checks.summary;
+  return (
+    <div className="space-y-2">
+      {b ? (b.ok === b.checked
+        ? <Notice tone="info">Checked against the running balance: {b.ok} of {b.checked} rows OK.</Notice>
+        : <Notice tone="warn" title={`Running balance: ${b.ok} of ${b.checked} rows OK`}>First mismatch: {b.firstMismatch}. Some rows may be misread; check them in the table after sorting.</Notice>)
+        : <Notice tone="warn">No running balance column found, so rows could not be cross-checked.</Notice>}
+      {s.found && (s.matches
+        ? <Notice tone="info">Matches the statement summary (counts and totals).</Notice>
+        : <Notice tone="warn" title="Does not match the statement summary"><ul className="list-disc pl-5">{s.problems.map((p) => <li key={p}>{p}</li>)}</ul></Notice>)}
     </div>
   );
 }

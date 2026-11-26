@@ -1,9 +1,11 @@
 import { CATEGORIES, type Category } from './categories';
 import type { Summary } from './aggregate';
+import { CURRENCIES, type Currency } from './csv';
 
 export interface Goal { monthlySavingsTarget: number | null; purchase: { amount: number; month: string } | null }
 export interface CloudPacket {
   v: 1;
+  currency: Currency;
   monthCount: number;
   avgMonthlyIncome: number;
   avgMonthlySpend: number;
@@ -16,13 +18,13 @@ export interface CloudPacket {
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function buildPacket(s: Summary, goal: Goal, question?: string): CloudPacket {
+export function buildPacket(s: Summary, goal: Goal, currency: Currency, question?: string): CloudPacket {
   const n = Math.max(1, s.months.length);
   const categoryMonthlyAvg: Partial<Record<Category, number>> = {};
   for (const c of CATEGORIES) if (s.byCategory[c] > 0 && c !== 'Income' && c !== 'Transfers') categoryMonthlyAvg[c] = r2(s.byCategory[c] / n);
   const q = question?.trim();
   return {
-    v: 1, monthCount: s.months.length,
+    v: 1, currency, monthCount: s.months.length,
     avgMonthlyIncome: r2(s.totalIncome / n), avgMonthlySpend: r2(s.totalSpend / n), savingsRatePct: r2(s.savingsRate),
     categoryMonthlyAvg,
     monthly: s.monthly.map((m) => ({ month: m.month, spend: m.spend, income: m.income })),
@@ -54,8 +56,9 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function validatePacket(p: unknown, merchants: string[] = []): CloudPacket {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return fail('payload is not an object');
   const o = p as Record<string, unknown>;
-  exactKeys(o, ['v', 'monthCount', 'avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct', 'categoryMonthlyAvg', 'monthly', 'subscriptions', 'goal'], 'packet', ['question']);
+  exactKeys(o, ['v', 'currency', 'monthCount', 'avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct', 'categoryMonthlyAvg', 'monthly', 'subscriptions', 'goal'], 'packet', ['question']);
   if (o.v !== 1) fail('bad version');
+  if (!(CURRENCIES as unknown[]).includes(o.currency)) fail('currency must be one of USD, INR, EUR, GBP');
   if (!isCount(o.monthCount)) fail('monthCount');
   for (const k of ['avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct']) if (!isNum(o[k])) fail(`${k} must be a rounded number`);
   const cats = o.categoryMonthlyAvg as Record<string, unknown>;
@@ -91,7 +94,7 @@ export function validatePacket(p: unknown, merchants: string[] = []): CloudPacke
     if (q.length > 300) fail('question is longer than 300 characters');
     if (/\d{8,}/.test(q)) fail('question contains a long number (looks like an account or card number)');
     const lower = q.toLowerCase();
-    for (const m of merchants) {
+    for (const m of merchants.flatMap((x) => [x, x.replace(/\s*\(.*\)\s*$/, '')])) {
       const ml = m.trim().toLowerCase();
       if (ml.length < 3) continue;
       if (new RegExp(`(^|[^a-z0-9])${esc(ml)}($|[^a-z0-9])`).test(lower)) fail('question mentions a merchant from your statement');

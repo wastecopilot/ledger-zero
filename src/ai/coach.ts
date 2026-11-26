@@ -4,11 +4,11 @@ import { runCloud } from './run';
 
 export const COACH_SYSTEM =
   'You are a friendly, practical money coach. You receive ONLY anonymous category totals (monthly averages by category, income, savings rate, subscription count and monthly total, and the user\'s goals) as JSON. ' +
-  'Give plain-language suggestions with specific dollar amounts taken from that data. Never invent, guess or ask for merchant names, account numbers or any personal details. ' +
+  'Give plain-language suggestions with specific amounts taken from that data, in the currency given in the data (never convert currencies). Never invent, guess or ask for merchant names, account numbers or any personal details. ' +
   'If asked about something the totals cannot answer, say what is missing. Always note briefly that this is not professional financial advice.';
 
 const FIELDS =
-  'Field guide: categoryMonthlyAvg = average monthly spend per category in USD; avgMonthlyIncome and avgMonthlySpend are monthly USD; savingsRatePct is percent of income saved; ' +
+  'Field guide: currency = the ISO currency code of every amount; always write amounts in that currency with its symbol and never convert to another currency. categoryMonthlyAvg = average monthly spend per category; avgMonthlyIncome and avgMonthlySpend are monthly amounts; savingsRatePct is percent of income saved; ' +
   'subscriptions = count and combined monthly cost of recurring subscriptions; goal.monthlySavingsTarget = what the user wants to save each month (may be null); goal.purchase = a planned purchase amount and month YYYY-MM (may be null).';
 
 export interface Plan {
@@ -52,11 +52,11 @@ function toAnswer(raw: unknown): Answer {
 export const generatePlan = (packet: CloudPacket, merchants: string[]) =>
   runCloud({
     step: 'savings plan', packet, merchants, system: COACH_SYSTEM, schema: planSchema, validate: toPlan,
-    instruction: `${FIELDS}\nWrite a savings plan from these totals: a short headline, a 2-3 sentence summary, 3-5 concrete moves each with a realistic monthlySaving in USD and a why, a four-week thirtyDayPlan (week label and action), and caveats. If a savings target or planned purchase is set, address it directly.`,
+    instruction: `${FIELDS}\nWrite a savings plan from these totals: a short headline, a 2-3 sentence summary, 3-5 concrete moves each with a realistic monthlySaving in the packet currency and a why, a four-week thirtyDayPlan (week label and action), and caveats. If a savings target or planned purchase is set, address it directly.`,
   });
 
 export const askCoach = (packet: CloudPacket, merchants: string[]) =>
   runCloud({
     step: 'coach question', packet, merchants, system: COACH_SYSTEM, schema: answerSchema, validate: toAnswer,
-    instruction: `${FIELDS}\nAnswer the user's "question" field using only these totals. Be direct and use dollar amounts from the data. Reply with an answer and any caveats.`,
+    instruction: `${FIELDS}\nAnswer the user's "question" field using only these totals. Be direct and use amounts from the data in its currency. Reply with an answer and any caveats.`,
   });

@@ -1,6 +1,18 @@
 import type { Category } from './categories';
 
 const R: Array<[RegExp, Category]> = [
+  [/\(UPI P2P\)|\bATM WDL\b|\bATM CASH\b/, 'Transfers'],
+  [/\bATMCARD AMC\b/, 'Fees'],
+  [/\b(INTEREST CREDIT|SALARY)\b/, 'Income'],
+  [/\b(SWIGGY|ZOMATO)\b/, 'Dining'],
+  [/\b(BIGBASKET|BLINKIT|ZEPTO)\b/, 'Groceries'],
+  [/\b(FLIPKART|MYNTRA)\b/, 'Shopping'],
+  [/\b(IRCTC)\b/, 'Travel'],
+  [/\b(OLA|RAPIDO|BMTC)\b/, 'Transport'],
+  [/\b(BESCOM|JIO|AIRTEL)\b/, 'Utilities'],
+  [/\b(APOLLO)\b/, 'Health'],
+  [/\b(PVR)\b/, 'Entertainment'],
+  [/\b(GOOGLE PLAY|GOOGLEPLAY|NETFLIX|SPOTIFY|OPENAI)\b/, 'Subscriptions'],
   [/\b(ZELLE|VENMO|CASH APP|CASHAPP|XFER|TRANSFER|AUTOPAY|CREDIT CARD PAYMENT|CARD PAYMENT|PAYMENT THANK)\b/, 'Transfers'],
   [/\b(PAYROLL|DIRECT DEP|SALARY|INTEREST PAID|REFUND|TAX REF)\b/, 'Income'],
   [/\b(NETFLIX|SPOTIFY|HULU|DISNEY\s?PLUS|HBO|APPLE\.COM\/BILL|ICLOUD|ADOBE|DROPBOX|AUDIBLE|NYT|NYTIMES|NEW YORK TIMES|PATREON|YOUTUBE PREMIUM|CHATGPT|OPENAI|MICROSOFT 365|GOOGLE ONE|PARAMOUNT|PEACOCK)\b/, 'Subscriptions'],

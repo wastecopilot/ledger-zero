@@ -2,7 +2,14 @@
 
 **An AI money coach that never sees your transactions.**
 
-Drop a bank-statement CSV. Gemini Nano, built into your own Chrome and driven through the Firebase AI Logic hybrid SDK, sorts every transaction and finds recurring charges on your laptop. Only anonymous category totals (for example "Dining: $412 a month") can go to Gemini in the cloud, and only when you click send. Built for #BuildHybridAI 2026.
+Drop a bank statement: a CSV or a text-based PDF (password-protected PDFs work too). Gemini Nano, built into your own Chrome and driven through the Firebase AI Logic hybrid SDK, sorts every transaction and finds recurring charges on your laptop. Only anonymous category totals (for example "Dining: $412 a month") can go to Gemini in the cloud, and only when you click send. Built for #BuildHybridAI 2026.
+
+## Features
+
+- Statement import parsed entirely in your browser: CSV (Chase, Bank of America, Capital One, Indian bank layouts and generic Date/Description/Amount or Debit/Credit files) and text-based PDF statements, including password-protected ones (password stays in the tab).
+- PDF checks: every row is checked against the running balance and, when present, the statement summary.
+- Indian UPI narrations are reduced to the merchant name, and USD, INR, EUR and GBP are supported (auto-detected, adjustable).
+- On-device sorting, recurring-charge detection, dashboard, privacy meter and a cloud coach that sees only totals.
 
 ## Judge quickstart
 
@@ -62,7 +69,8 @@ Cloud model default: `gemini-3.5-flash-lite` (stable, free tier, no billing), ov
 
 - Chrome desktop only for on-device AI; others get rules-only sorting.
 - On-device model accuracy varies; fix any row by hand (remembered locally).
-- Statement CSV only; no PDF or bank connections.
+- Supports CSV and text-based PDF statements (including password-protected ones), all parsed in your browser. Scanned (image) PDFs and Excel files are not supported, and there are no bank connections.
+- PDF parsing targets table layouts with a header row (date, details, debit, credit, balance); unusual layouts show a message suggesting CSV.
 - Not financial advice.
 
 ## What was built during the contest

@@ -1,0 +1,9 @@
+{
+  "transactions": 42,
+  "debit_count": 38,
+  "credit_count": 4,
+  "total_debits": 31860.0,
+  "total_credits": 53392.0,
+  "opening": 98215.4,
+  "closing": 119747.4
+}
