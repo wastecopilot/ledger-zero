@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, FlaskConical } from 'lucide-react';
+import { ArrowLeft, FlaskConical, Inbox } from 'lucide-react';
 import { classifyMerchants } from '../ai/categorize';
 import { PLAN_REQUEST } from '../ai/coach';
 import { configStatus } from '../ai/env';
@@ -13,17 +13,18 @@ import { DevicePanel, Link, Logo, Notice, Progress, RanOnBadge, SiteFooter } fro
 import { kb } from './format';
 import { RequestView } from './RequestView';
 import { useUiStore } from './store';
-import { useLog } from './useLog';
+import { useSessionData } from './sessionData';
 import type { DeviceState } from './useDevice';
 import type { Ledger } from './useLedger';
 
 export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger; device: DeviceState; aiConfigured: boolean }) {
-  const log = useLog();
+  const { log, stats: savedStats } = useSessionData();
   const t = logTotals(log);
   const { shared, techError } = useUiStore();
   const cfg = configStatus();
   const preview = useMemo(() => (ledger.stage === 'dashboard' ? buildPacket(ledger.summary, { monthlySavingsTarget: null, purchase: null }, ledger.currency) : null), [ledger.stage, ledger.summary, ledger.currency]);
-  const st = ledger.stats;
+  const st = ledger.stats ?? savedStats;
+  const empty = log.length === 0 && !st && !shared;
   const counters: [string, string][] = [
     ['Transactions in file', String(st?.total ?? ledger.raw.length)],
     ['Sorted by rules', String(st?.rules ?? 0)],
@@ -45,6 +46,7 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
         <div className="max-w-3xl">
           <p className="eyebrow">Under the hood</p>
           <h1 className="display mt-2 text-5xl">How Ledger Zero keeps your data on your laptop</h1>
+          <p className="mt-4 text-xl">This page shows, step by step, what ran on your laptop and what went to the cloud.</p>
           <p className="mt-4 text-lg text-muted">Hybrid inference with Firebase AI Logic: Gemini Nano runs inside Chrome for everything that touches transactions (<code>InferenceMode.ONLY_ON_DEVICE</code>), and Gemini in the cloud (<code>ONLY_IN_CLOUD</code>) only ever receives a guard-validated packet of anonymous category totals, after an explicit click.</p>
         </div>
 
@@ -53,9 +55,9 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="card p-6" aria-labelledby="pc-h">
             <h2 id="pc-h" className="text-xl font-semibold">Privacy counters</h2>
-            <dl className="mt-4 grid grid-cols-2 gap-3">
+            {empty ? <EmptyState /> : <dl className="mt-4 grid grid-cols-2 gap-3">
               {counters.map(([k, v]) => <div key={k} className="rounded-xl bg-paper p-3"><dt className="text-xs text-muted">{k}</dt><dd className="display num text-2xl">{v}</dd></div>)}
-            </dl>
+            </dl>}
           </section>
           <section className="card space-y-5 p-6" aria-labelledby="cfg-h">
             <h2 id="cfg-h" className="text-xl font-semibold">Device and configuration</h2>
@@ -74,7 +76,7 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
         <section className="card p-6" aria-labelledby="log-h">
           <h2 id="log-h" className="text-xl font-semibold">Routing log</h2>
           <p className="mt-1 text-sm text-muted">Every AI call, with <code>result.response.inferenceSource</code>, latency and bytes that left the browser.</p>
-          {log.length === 0 ? <p className="mt-6 text-center text-sm text-muted">No AI calls yet in this session.</p> : (
+          {log.length === 0 ? <EmptyState /> : (
             <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><caption className="sr-only">Routing log</caption>
               <thead className="text-xs uppercase text-muted"><tr><th className="py-2">Time</th><th>Step</th><th>Ran on</th><th className="text-right">Latency</th><th className="text-right">Your data</th><th className="text-right">Fixed text</th></tr></thead>
               <tbody>{[...log].reverse().map((e, i) => (
@@ -87,12 +89,22 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
         <section className="card p-6" aria-labelledby="req-h">
           <h2 id="req-h" className="text-xl font-semibold">Exact request viewer</h2>
           <p className="mt-1 mb-4 text-sm text-muted">{shared ? `Last request sent (${shared.kind}, ${new Date(shared.when).toLocaleTimeString()}).` : preview ? 'Nothing sent yet. This is what a savings plan request would contain for the loaded statement.' : 'Load a statement in the app to see the packet.'}</p>
-          {shared ? <RequestView req={shared.req} packet={shared.packet} /> : preview ? <RequestView req={PLAN_REQUEST} packet={preview} /> : null}
+          {shared ? <RequestView req={shared.req} packet={shared.packet} /> : preview ? <RequestView req={PLAN_REQUEST} packet={preview} /> : <EmptyState />}
         </section>
 
         <SelfTestLab device={device} aiConfigured={aiConfigured} />
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="mt-4 flex flex-col items-center rounded-2xl bg-paper px-6 py-8 text-center">
+      <Inbox size={26} className="text-muted" aria-hidden />
+      <p className="mt-3 max-w-md text-muted">Nothing to show yet. Analyze a statement in the app, then come back to see what ran where.</p>
+      <Link to="/app" className="btn btn-primary btn-sm mt-4">Open the app</Link>
     </div>
   );
 }

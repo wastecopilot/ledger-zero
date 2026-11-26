@@ -8,6 +8,7 @@ import { UnderTheHood } from './ui/UnderTheHood';
 import { Workspace } from './ui/Workspace';
 import { useDevice } from './ui/useDevice';
 import { useLedger } from './ui/useLedger';
+import { recordStats } from './ui/sessionData';
 
 const TITLES: Record<string, string> = {
   '/': 'Ledger Zero: an AI money coach that never sees your transactions',
@@ -21,6 +22,7 @@ export default function App() {
   const device = useDevice(aiConfigured);
   const ledger = useLedger();
   const route = path === '/lab' ? '/under-the-hood' : path;
+  useEffect(() => { recordStats(ledger.stats); }, [ledger.stats]);
   useEffect(() => { document.title = TITLES[route] ?? 'Page not found · Ledger Zero'; }, [route]);
 
   return (

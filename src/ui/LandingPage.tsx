@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import heroSvg from '../assets/hero-privacy.svg?raw';
 import { ArrowRight, BadgeCheck, CalendarClock, ChevronDown, FileText, Laptop, Lock, MessageCircleQuestion, PiggyBank, Repeat, ShieldCheck, Sparkles, Tags, Upload } from 'lucide-react';
 import { Link, Logo, navigate, SiteFooter } from './common';
 import type { Ledger } from './useLedger';
@@ -32,7 +33,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
 
       <main id="main">
         {/* Hero */}
-        <section className="wrap grid items-center gap-12 pb-20 pt-16 md:pt-24 lg:grid-cols-[1.1fr_.9fr]"
+        <section className="wrap grid items-center gap-10 pb-20 pt-12 md:pt-20 min-[900px]:grid-cols-[1fr_minmax(0,600px)] min-[900px]:gap-12"
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); open(e.dataTransfer.files[0]); }}>
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
@@ -51,9 +52,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
               })}
             </ul>
           </motion.div>
-          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.1 }}>
-            <HeroArt />
-          </motion.div>
+          <HeroIllustration />
         </section>
 
         {/* How it works */}
@@ -94,12 +93,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
         {/* FAQ */}
         <Section id="faq" eyebrow="FAQ" title="Questions people ask" tint>
           <div className="mx-auto max-w-3xl divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="group">
-                <summary className="flex cursor-pointer items-center justify-between gap-4 px-5 py-4 font-semibold">{q}<ChevronDown size={18} className="shrink-0 text-muted transition group-open:rotate-180" aria-hidden /></summary>
-                <p className="px-5 pb-5 text-muted">{a}</p>
-              </details>
-            ))}
+            <Faq />
           </div>
         </Section>
 
@@ -148,33 +142,46 @@ function Feature({ icon: Icon, title, body, n }: { icon: typeof Upload; title: s
   );
 }
 
-/** Abstract illustration: the statement stays inside the laptop, only "category totals" travel to the cloud. No numbers. */
-function HeroArt() {
+/** Hero illustration, inlined (not <img>) so the page's Inter font applies. Its own aria-label is kept. */
+function HeroIllustration() {
+  const reduce = useReducedMotion();
   return (
-    <svg viewBox="0 0 480 360" className="h-auto w-full" role="img" aria-label="Illustration: your statement stays inside your laptop; only category totals travel to the cloud.">
-      <defs>
-        <linearGradient id="scr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#f3eee4" /></linearGradient>
-        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#c76a2b" /></marker>
-      </defs>
-      {/* cloud */}
-      <g transform="translate(300 30)">
-        <path d="M30 70a28 28 0 0 1 6-55 38 38 0 0 1 72 6 26 26 0 0 1 14 49z" fill="#fbeadb" stroke="#c76a2b" strokeWidth="2" />
-        <rect x="44" y="40" width="44" height="6" rx="3" fill="#c76a2b" opacity=".5" /><rect x="44" y="52" width="30" height="6" rx="3" fill="#c76a2b" opacity=".35" />
-      </g>
-      {/* arrow */}
-      <path d="M232 168 C 280 150, 310 130, 340 108" fill="none" stroke="#c76a2b" strokeWidth="2.5" strokeDasharray="6 6" markerEnd="url(#arr)" />
-      <g transform="translate(262 150) rotate(-24)"><rect x="-6" y="-16" width="132" height="26" rx="13" fill="#fff" stroke="#e6e0d3" /><text x="60" y="1" textAnchor="middle" fontSize="12" fontWeight="600" fill="#a4511a" fontFamily="Inter, sans-serif">category totals only</text></g>
-      {/* laptop */}
-      <rect x="40" y="130" width="220" height="150" rx="14" fill="#15221e" />
-      <rect x="52" y="142" width="196" height="126" rx="6" fill="url(#scr)" />
-      <path d="M20 284h260l-14 22H34z" fill="#2a3a35" />
-      {/* statement sheet inside the screen */}
-      <rect x="70" y="156" width="78" height="98" rx="6" fill="#fff" stroke="#e6e0d3" />
-      {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="80" y={168 + i * 13} width={i % 2 ? 46 : 58} height="5" rx="2.5" fill="#d9d2c3" />)}
-      {/* category bars inside the screen */}
-      {[[0, 70, '#0f6b5c'], [1, 52, '#3f8f6b'], [2, 38, '#c76a2b'], [3, 24, '#4c7aa8']].map(([i, w, c]) => <rect key={i as number} x="162" y={170 + (i as number) * 20} width={w as number} height="10" rx="5" fill={c as string} />)}
-      {/* lock */}
-      <g transform="translate(118 240)"><circle r="16" fill="#0f6b5c" /><rect x="-6" y="-2" width="12" height="9" rx="2" fill="#fff" /><path d="M-4 -2v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#fff" strokeWidth="2" /></g>
-    </svg>
+    <motion.div
+      className="order-first mx-auto w-full max-w-[600px] min-[900px]:order-none [&>svg]:h-auto [&>svg]:w-full"
+      initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.15 }}
+      dangerouslySetInnerHTML={{ __html: heroSvg }}
+    />
+  );
+}
+
+/** Single-open FAQ: opening one closes the others; clicking the open one closes it. */
+function Faq() {
+  const [open, setOpen] = useState<number | null>(null);
+  const reduce = useReducedMotion();
+  return (
+    <>
+      {FAQ.map(([q, a], i) => {
+        const isOpen = open === i;
+        return (
+          <div key={q}>
+            <h3>
+              <button type="button" id={`faq-q-${i}`} aria-expanded={isOpen} aria-controls={`faq-a-${i}`} onClick={() => setOpen(isOpen ? null : i)}
+                className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-semibold hover:bg-paper/60 focus-visible:outline-offset-[-3px]">
+                {q}<ChevronDown size={18} className={`shrink-0 text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+            </h3>
+            <AnimatePresence initial={false}>
+              {isOpen && (
+                <motion.div key="a" id={`faq-a-${i}`} role="region" aria-labelledby={`faq-q-${i}`}
+                  initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: reduce ? 0 : 0.25, ease: 'easeOut' }} className="overflow-hidden">
+                  <p className="px-5 pb-5 text-muted">{a}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        );
+      })}
+    </>
   );
 }

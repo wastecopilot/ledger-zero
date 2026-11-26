@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 95 720 360" role="img" aria-label="Your bank statement stays inside your laptop. Only category totals pass through a privacy filter to the cloud, where Gemini writes your plan.">
+  <defs>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFEFA"/>
+      <stop offset="1" stop-color="#F6F1E6"/>
+    </linearGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#1D2D27" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <style>
+    .t { font-family: Inter, 'Segoe UI', system-ui, sans-serif; text-anchor: middle; }
+  </style>
+
+  <!-- soft backdrop -->
+  <ellipse cx="360" cy="272" rx="350" ry="168" fill="#F1EADB"/>
+
+  <!-- laptop -->
+  <ellipse cx="190" cy="388" rx="172" ry="9" fill="#1D2D27" opacity="0.07"/>
+  <g transform="translate(10,110)" filter="url(#soft)">
+    <rect x="20" y="40" width="320" height="210" rx="16" fill="#1D2D27"/>
+    <rect x="34" y="54" width="292" height="182" rx="8" fill="url(#screen)"/>
+    <rect x="0" y="250" width="360" height="14" rx="7" fill="#2B3C35"/>
+    <rect x="150" y="250" width="60" height="6" rx="3" fill="#1D2D27" opacity="0.55"/>
+
+    <!-- statement paper -->
+    <rect x="50" y="70" width="104" height="152" rx="8" fill="#FFFFFF" stroke="#E5DDCB"/>
+    <g fill="#D9D2C2">
+      <rect x="62" y="86" width="48" height="6" rx="3"/>
+      <rect x="62" y="104" width="38" height="6" rx="3"/>
+      <rect x="62" y="122" width="52" height="6" rx="3"/>
+      <rect x="62" y="140" width="42" height="6" rx="3"/>
+      <rect x="62" y="158" width="50" height="6" rx="3"/>
+      <rect x="62" y="176" width="36" height="6" rx="3"/>
+    </g>
+    <g fill="#E8E1D1">
+      <rect x="122" y="86" width="20" height="6" rx="3"/>
+      <rect x="122" y="104" width="20" height="6" rx="3"/>
+      <rect x="122" y="122" width="20" height="6" rx="3"/>
+      <rect x="122" y="140" width="20" height="6" rx="3"/>
+      <rect x="122" y="158" width="20" height="6" rx="3"/>
+    </g>
+    <!-- lock badge -->
+    <circle cx="138" cy="206" r="19" fill="#0F6B5A" stroke="#FFFEFA" stroke-width="3"/>
+    <rect x="130" y="204" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
+    <path d="M133 204 v-4 a5 5 0 0 1 10 0 v4" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- mini dashboard (shapes only, no numbers) -->
+    <g transform="translate(0,0)">
+      <circle cx="250" cy="116" r="34" fill="none" stroke="#6B7A3C" stroke-width="14" stroke-dasharray="43 171" stroke-dashoffset="-171" transform="rotate(-90 250 116)"/>
+      <circle cx="250" cy="116" r="34" fill="none" stroke="#C4622D" stroke-width="14" stroke-dasharray="43 171" stroke-dashoffset="-128" transform="rotate(-90 250 116)"/>
+      <circle cx="250" cy="116" r="34" fill="none" stroke="#4B7DAF" stroke-width="14" stroke-dasharray="32 182" stroke-dashoffset="-96" transform="rotate(-90 250 116)"/>
+      <circle cx="250" cy="116" r="34" fill="none" stroke="#0F6B5A" stroke-width="14" stroke-dasharray="96 118" stroke-dashoffset="0" transform="rotate(-90 250 116)"/>
+      <rect x="204" y="168" width="100" height="9" rx="4.5" fill="#0F6B5A"/>
+      <rect x="204" y="185" width="74" height="9" rx="4.5" fill="#3F8F6B"/>
+      <rect x="204" y="202" width="50" height="9" rx="4.5" fill="#C4622D"/>
+      <rect x="204" y="219" width="30" height="9" rx="4.5" fill="#4B7DAF"/>
+    </g>
+  </g>
+
+  <!-- stays on laptop label -->
+  <rect x="95" y="398" width="190" height="32" rx="16" fill="#E3F0EA"/>
+  <text class="t" x="190" y="419" font-size="14" font-weight="600" fill="#0F6B5A">Stays on your laptop</text>
+
+  <!-- totals travelling out -->
+  <path d="M356 255 H436" stroke="#0F6B5A" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8" fill="none"/>
+  <rect x="366" y="248" width="22" height="14" rx="7" fill="#3F8F6B"/>
+  <rect x="394" y="248" width="22" height="14" rx="7" fill="#C4622D"/>
+  <rect x="402" y="266" width="14" height="10" rx="5" fill="#4B7DAF" opacity="0"/>
+
+  <!-- blocked items -->
+  <text class="t" x="466" y="146" font-size="10.5" font-weight="700" letter-spacing="1.2" fill="#8A8575">NEVER LEAVES</text>
+  <rect x="418" y="156" width="96" height="28" rx="14" fill="#F4EFE4" stroke="#D9D2C2"/>
+  <text class="t" x="466" y="175" font-size="13" fill="#8A8575">Merchants</text>
+  <line x1="432" y1="170" x2="500" y2="170" stroke="#C4622D" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="426" y="192" width="80" height="28" rx="14" fill="#F4EFE4" stroke="#D9D2C2"/>
+  <text class="t" x="466" y="211" font-size="13" fill="#8A8575">Dates</text>
+  <line x1="440" y1="206" x2="492" y2="206" stroke="#C4622D" stroke-width="1.8" stroke-linecap="round"/>
+
+  <!-- privacy gate -->
+  <circle cx="466" cy="255" r="31" fill="#FFFFFF" stroke="#0F6B5A" stroke-width="3" filter="url(#soft)"/>
+  <path d="M466 239 l13 5 v10 c0 9 -6 15 -13 18 c-7 -3 -13 -9 -13 -18 v-10 z" fill="#E3F0EA" stroke="#0F6B5A" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M459 256 l5 5 l9 -10" fill="none" stroke="#0F6B5A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="396" y="298" width="140" height="30" rx="15" fill="#E3F0EA"/>
+  <text class="t" x="466" y="318" font-size="13" font-weight="600" fill="#0F6B5A">Only category totals</text>
+
+  <!-- to the cloud -->
+  <path d="M500 255 H566" stroke="#0F6B5A" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 8" fill="none"/>
+  <polygon points="566,247 582,255 566,263" fill="#0F6B5A"/>
+
+  <!-- cloud: outer rim then white fill -->
+  <g fill="#C4622D" stroke="#C4622D" stroke-width="6">
+    <rect x="590" y="252" width="92" height="36" rx="18"/>
+    <circle cx="620" cy="246" r="26"/>
+    <circle cx="651" cy="252" r="20"/>
+  </g>
+  <g fill="#FFFFFF">
+    <rect x="590" y="252" width="92" height="36" rx="18"/>
+    <circle cx="620" cy="246" r="26"/>
+    <circle cx="651" cy="252" r="20"/>
+  </g>
+  <path d="M634 248 L638.5 260 L650.5 264.5 L638.5 269 L634 281 L629.5 269 L617.5 264.5 L629.5 260 Z" fill="#C4622D"/>
+  <rect x="540" y="318" width="166" height="30" rx="15" fill="#FBE9DC"/>
+  <text class="t" x="623" y="338" font-size="13" font-weight="600" fill="#A8501F">Gemini writes the plan</text>
+</svg>

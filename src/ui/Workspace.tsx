@@ -12,6 +12,7 @@ import { kb, money2 } from './format';
 import { PasswordModal } from './PasswordModal';
 import { RequestView } from './RequestView';
 import { clearUiStore, useUiStore } from './store';
+import { clearSessionData } from './sessionData';
 import { useLog } from './useLog';
 import type { DeviceState } from './useDevice';
 import type { Ledger } from './useLedger';
@@ -97,7 +98,7 @@ function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: (
     ['Plan requests', String(t.cloudCalls)],
   ];
   async function forget() {
-    await clearCache(); clearUiStore(); ledger.reset(); setConfirm(false); setOpen(false);
+    await clearCache(); clearUiStore(); ledger.reset(); clearSessionData(); setConfirm(false); setOpen(false);
   }
   return (
     <div ref={ref} className="relative">
