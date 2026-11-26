@@ -5,7 +5,7 @@ const R: Array<[RegExp, Category]> = [
   [/\bATMCARD AMC\b/, 'Fees'],
   [/\b(INTEREST CREDIT|SALARY)\b/, 'Income'],
   [/\b(SWIGGY|ZOMATO)\b/, 'Dining'],
-  [/\b(BIGBASKET|BLINKIT|ZEPTO)\b/, 'Groceries'],
+  [/\b(BIGBASKET|BLINKIT|ZEPTO|MORE RETAIL|MORE SUPERMARKET)\b/, 'Groceries'],
   [/\b(FLIPKART|MYNTRA)\b/, 'Shopping'],
   [/\b(IRCTC)\b/, 'Travel'],
   [/\b(OLA|RAPIDO|BMTC)\b/, 'Transport'],

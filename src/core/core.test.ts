@@ -75,6 +75,8 @@ describe('recurring + aggregate', () => {
     expect(s.totalIncome).toBe(9000);
     expect(s.byCategory.Subscriptions).toBeCloseTo(46.97, 2);
     expect(s.subscriptionCount).toBe(1);
+    expect(s.periodDays).toBe(73);
+    expect(s.monthly[2].days).toBe(15);
   });
 });
 
@@ -85,6 +87,15 @@ describe('payload guard', () => {
     const p = buildPacket(s, goal, 'USD', 'Can I afford a $1,200 trip in March?');
     expect(validatePacket(p, ['NETFLIX']).v).toBe(1);
     expect(packetBytes(p)).toBeGreaterThan(50);
+  });
+  it('uses the real period for per-month figures', () => {
+    const half = aggregate(prepareTxns([mk('SHOP', '2025-01-01', -100), mk('SHOP', '2025-01-15', -200), mk('ACME PAYROLL', '2025-01-15', 3000)]), []);
+    expect(half.periodDays).toBe(15);
+    const p = buildPacket(half, goal, 'USD');
+    expect(p.periodDays).toBe(15);
+    expect(p.monthCount).toBe(0.5);
+    expect(p.avgMonthlySpend).toBe(608.75); // 300 / (15 / 30.4375)
+    expect(() => validatePacket({ ...p, periodDays: 15.5 })).toThrow(PayloadGuardError);
   });
   it('blocks extra fields', () => {
     const p = { ...buildPacket(s, goal, 'USD'), merchants: ['NETFLIX'] };

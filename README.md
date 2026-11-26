@@ -17,7 +17,7 @@ Drop a bank statement: a CSV or a text-based PDF (password-protected PDFs work t
 2. Add your Firebase keys to `.env.local` (see [SETUP.md](SETUP.md)).
 3. `npm run dev`, open <http://localhost:5173/lab> in desktop Chrome 139+, click **Prepare on-device AI**, then **Run self-test**.
 4. On the home page click **Use a sample statement file** (a synthetic CSV, processed like any upload) and watch the Privacy Meter: transactions uploaded stays at 0.
-5. Click **Send these totals to Gemini**. Inspect the exact packet first, then check the Network tab: no transaction data in any request.
+5. Click **Send these totals to Gemini**. Inspect the exact packet first: about half a kilobyte of totals, plus fixed instructions that contain nothing about you ("Show the exact full request" prints all of it). Then check the Network tab: no transaction data in any request.
 
 ## Hardware (on-device model)
 

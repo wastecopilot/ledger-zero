@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { askCoach, generatePlan, type Answer, type Plan } from '../ai/coach';
+import { askCoach, ASK_REQUEST, generatePlan, PLAN_REQUEST, type Answer, type Plan } from '../ai/coach';
 import { friendlyError } from '../ai/errors';
 import { loadRuntimeConfig } from '../ai/remoteConfig';
-import type { RunResult } from '../ai/run';
-import { buildPacket, packetBytes, validatePacket, type CloudPacket } from '../core/packet';
+import { requestParts, type CloudRequest, type RunResult } from '../ai/run';
+import { buildPacket, validatePacket, type CloudPacket } from '../core/packet';
 import type { Ledger } from './useLedger';
 import { Notice, RanOnBadge } from './common';
-import { currencySymbol, kb, money } from './format';
+import { currencySymbol, formatMoney, kb, money } from './format';
 
 const num = (s: string) => { const n = parseFloat(s.replace(/[$₹€£,\s]/g, '')); return Number.isFinite(n) && n >= 0 ? n : null; };
 
@@ -71,10 +71,11 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
       <div className="rounded-2xl border border-accent/30 bg-accent-soft/50 p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-semibold">What the cloud will see</h3>
-          <span className="num text-sm text-muted">{kb(packetBytes(packet))}</span>
         </div>
+        <Sizes req={PLAN_REQUEST} packet={packet} />
         <pre className="num mt-2 max-h-56 overflow-auto rounded-lg bg-white p-3 text-xs leading-relaxed" tabIndex={0} aria-label="Exact data that will be sent to the cloud">{JSON.stringify(packet, null, 2)}</pre>
         <p className="mt-2 text-sm font-semibold text-accent-dark">These totals are the only things leaving your laptop.</p>
+        <FullRequest req={PLAN_REQUEST} packet={packet} />
         {planGuard && <div className="mt-2"><Notice tone="error">{planGuard}</Notice></div>}
         <button className="btn btn-primary mt-3" disabled={!canSend || busy !== null || !!planGuard} onClick={() => void send('plan')}>
           {busy === 'plan' ? 'Asking Gemini…' : 'Send these totals to Gemini'}
@@ -89,13 +90,15 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
         <h3 className="font-semibold">Ask a question</h3>
         <label className="label mt-2" htmlFor="q">Max 300 characters. Don't include merchant names or long numbers.</label>
         <div className="flex flex-wrap gap-2">
-          <input id="q" className="input flex-1" maxLength={300} placeholder="Can I afford a 1,200 trip in March?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <input id="q" className="input flex-1" maxLength={300} placeholder={`Can I afford a ${formatMoney(ledger.currency === 'INR' ? 80000 : 1200, ledger.currency)} trip in March?`} value={question} onChange={(e) => setQuestion(e.target.value)} />
           <button className="btn btn-primary" disabled={!canSend || busy !== null || !qTrim || !!qGuard} onClick={() => void send('ask')}>{busy === 'ask' ? 'Asking…' : 'Ask Gemini'}</button>
         </div>
         {qGuard && <div className="mt-2"><Notice tone="error">{qGuard}</Notice></div>}
         {qTrim && !qGuard && (
-          <details className="mt-2 text-sm"><summary className="cursor-pointer text-muted">Exact packet for this question ({kb(packetBytes(qPacket))})</summary>
-            <pre className="num mt-2 max-h-48 overflow-auto rounded-lg bg-paper p-3 text-xs" tabIndex={0}>{JSON.stringify(qPacket, null, 2)}</pre></details>
+          <details className="mt-2 text-sm"><summary className="cursor-pointer text-muted">Exact packet for this question</summary>
+            <Sizes req={ASK_REQUEST} packet={qPacket} />
+            <pre className="num mt-2 max-h-48 overflow-auto rounded-lg bg-paper p-3 text-xs" tabIndex={0}>{JSON.stringify(qPacket, null, 2)}</pre>
+            <FullRequest req={ASK_REQUEST} packet={qPacket} /></details>
         )}
         {answer && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 rounded-2xl bg-paper p-4">
@@ -111,8 +114,35 @@ export function Coach({ ledger, aiConfigured }: { ledger: Ledger; aiConfigured: 
 }
 
 const Meta = ({ r }: { r: RunResult<unknown> }) => (
-  <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted"><RanOnBadge ranOn={r.inferenceSource} /> <span className="num">{r.latencyMs} ms · {kb(r.bytesOut)} sent</span></p>
+  <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted"><RanOnBadge ranOn={r.inferenceSource} /> <span className="num">{r.latencyMs} ms · Your totals: {kb(r.dataBytes)} · Fixed instructions and answer format: {kb(r.fixedBytes)} (no data about you)</span></p>
 );
+
+function Sizes({ req, packet }: { req: CloudRequest; packet: CloudPacket }) {
+  const p = requestParts(req, packet);
+  return (
+    <p className="num mt-1 flex flex-wrap gap-x-4 text-xs text-muted">
+      <span><span className="font-semibold text-ink">Your totals: {kb(p.dataBytes)}</span></span>
+      <span>Fixed instructions and answer format: {kb(p.fixedBytes)} (no data about you)</span>
+    </p>
+  );
+}
+
+function FullRequest({ req, packet }: { req: CloudRequest; packet: CloudPacket }) {
+  const p = requestParts(req, packet);
+  const Block = ({ title, body }: { title: string; body: string }) => (
+    <div className="mt-2"><p className="text-xs font-semibold text-muted">{title}</p>
+      <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs" tabIndex={0}>{body}</pre></div>
+  );
+  return (
+    <details className="mt-2 text-sm">
+      <summary className="cursor-pointer text-muted">Show the exact full request ({kb(p.totalBytes)} total)</summary>
+      <Block title="System instruction (fixed)" body={p.system} />
+      <Block title="Prompt text (fixed instructions + your totals)" body={p.prompt} />
+      <Block title="Response schema (fixed)" body={JSON.stringify(JSON.parse(p.schemaJson), null, 2)} />
+      <Block title="Your totals (the packet)" body={JSON.stringify(packet, null, 2)} />
+    </details>
+  );
+}
 
 function PlanView({ r }: { r: RunResult<Plan> }) {
   const p = r.data;

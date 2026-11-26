@@ -4,7 +4,7 @@ Budgeting apps ask you to hand over the most revealing file you own: a bank stat
 
 ## What it does
 
-Ledger Zero is a Chrome web app with the tagline "An AI money coach that never sees your transactions." You drop a bank CSV. Gemini Nano, built into Chrome, sorts every transaction into fourteen categories and spots recurring charges, so you see subscriptions with monthly and yearly cost. A sticky Privacy Meter shows live counters: transactions in the file, sorted on this laptop, transactions uploaded (always 0), bytes sent to the cloud, and cloud calls. When you want advice, you see the exact anonymous packet, such as "Dining: $412 a month", and click to send it to Gemini in the cloud. You get a savings plan with dollar amounts and a 30-day schedule, and you can ask questions like "Can I afford a $1,200 trip in March?"
+Ledger Zero is a Chrome web app with the tagline "An AI money coach that never sees your transactions." You drop a bank CSV. Gemini Nano, built into Chrome, sorts every transaction into fourteen categories and spots recurring charges, so you see subscriptions with monthly and yearly cost. A sticky Privacy Meter shows live counters: transactions in the file, sorted on this laptop, transactions uploaded (always 0), bytes sent to the cloud, and cloud calls. When you want advice, you see the exact anonymous packet, such as "Dining: $412 a month": about half a kilobyte of totals, plus fixed instructions that contain nothing about you. You click to send it to Gemini in the cloud. You get a savings plan with dollar amounts and a 30-day schedule, and you can ask questions like "Can I afford a $1,200 trip in March?"
 
 ## How we use Firebase AI Logic
 

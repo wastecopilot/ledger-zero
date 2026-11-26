@@ -1,12 +1,14 @@
 import { CATEGORIES, type Category } from './categories';
-import type { Summary } from './aggregate';
+import { perMonth, type Summary } from './aggregate';
 import { CURRENCIES, type Currency } from './csv';
 
 export interface Goal { monthlySavingsTarget: number | null; purchase: { amount: number; month: string } | null }
 export interface CloudPacket {
   v: 1;
   currency: Currency;
+  /** statement length in months (periodDays / 30.4375), 1 decimal */
   monthCount: number;
+  periodDays: number;
   avgMonthlyIncome: number;
   avgMonthlySpend: number;
   savingsRatePct: number;
@@ -19,13 +21,12 @@ export interface CloudPacket {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function buildPacket(s: Summary, goal: Goal, currency: Currency, question?: string): CloudPacket {
-  const n = Math.max(1, s.months.length);
   const categoryMonthlyAvg: Partial<Record<Category, number>> = {};
-  for (const c of CATEGORIES) if (s.byCategory[c] > 0 && c !== 'Income' && c !== 'Transfers') categoryMonthlyAvg[c] = r2(s.byCategory[c] / n);
+  for (const c of CATEGORIES) if (s.byCategory[c] > 0 && c !== 'Income' && c !== 'Transfers') categoryMonthlyAvg[c] = r2(perMonth(s, s.byCategory[c]));
   const q = question?.trim();
   return {
-    v: 1, currency, monthCount: s.months.length,
-    avgMonthlyIncome: r2(s.totalIncome / n), avgMonthlySpend: r2(s.totalSpend / n), savingsRatePct: r2(s.savingsRate),
+    v: 1, currency, monthCount: Math.round(s.monthsCovered * 10) / 10, periodDays: s.periodDays,
+    avgMonthlyIncome: r2(perMonth(s, s.totalIncome)), avgMonthlySpend: r2(perMonth(s, s.totalSpend)), savingsRatePct: r2(s.savingsRate),
     categoryMonthlyAvg,
     monthly: s.monthly.map((m) => ({ month: m.month, spend: m.spend, income: m.income })),
     subscriptions: { count: s.subscriptionCount, monthlyTotal: s.subscriptionMonthly },
@@ -56,10 +57,11 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function validatePacket(p: unknown, merchants: string[] = []): CloudPacket {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return fail('payload is not an object');
   const o = p as Record<string, unknown>;
-  exactKeys(o, ['v', 'currency', 'monthCount', 'avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct', 'categoryMonthlyAvg', 'monthly', 'subscriptions', 'goal'], 'packet', ['question']);
+  exactKeys(o, ['v', 'currency', 'monthCount', 'periodDays', 'avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct', 'categoryMonthlyAvg', 'monthly', 'subscriptions', 'goal'], 'packet', ['question']);
   if (o.v !== 1) fail('bad version');
   if (!(CURRENCIES as unknown[]).includes(o.currency)) fail('currency must be one of USD, INR, EUR, GBP');
-  if (!isCount(o.monthCount)) fail('monthCount');
+  if (!isNum(o.monthCount) || (o.monthCount as number) < 0) fail('monthCount');
+  if (!isCount(o.periodDays)) fail('periodDays must be a whole number of days');
   for (const k of ['avgMonthlyIncome', 'avgMonthlySpend', 'savingsRatePct']) if (!isNum(o[k])) fail(`${k} must be a rounded number`);
   const cats = o.categoryMonthlyAvg as Record<string, unknown>;
   if (!cats || typeof cats !== 'object' || Array.isArray(cats)) fail('categoryMonthlyAvg');
