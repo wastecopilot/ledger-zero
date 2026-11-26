@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import routingSvg from '../assets/hybrid-routing.svg?raw';
 import { ArrowLeft, FlaskConical, Inbox } from 'lucide-react';
 import { classifyMerchants } from '../ai/categorize';
 import { PLAN_REQUEST } from '../ai/coach';
@@ -50,7 +51,11 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
           <p className="mt-4 text-lg text-muted">Hybrid inference with Firebase AI Logic: Gemini Nano runs inside Chrome for everything that touches transactions (<code>InferenceMode.ONLY_ON_DEVICE</code>), and Gemini in the cloud (<code>ONLY_IN_CLOUD</code>) only ever receives a guard-validated packet of anonymous category totals, after an explicit click.</p>
         </div>
 
-        <section className="card p-6" aria-labelledby="diag-h"><h2 id="diag-h" className="text-xl font-semibold">How hybrid routing works</h2><Diagram /></section>
+        <section className="card p-6" aria-labelledby="diag-h"><h2 id="diag-h" className="text-xl font-semibold">How hybrid routing works</h2>
+          <div className="mt-4 overflow-x-auto" tabIndex={0} aria-label="Diagram, scroll sideways on small screens">
+            <div className="min-w-[700px] [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: routingSvg }} />
+          </div>
+          <p className="mt-3 text-sm text-muted">Solid arrows stay on your laptop. The dotted path is the only thing that leaves, only after you click, and it carries category totals only.</p></section>
 
         <div className="grid gap-6 lg:grid-cols-2">
           <section className="card p-6" aria-labelledby="pc-h">
@@ -112,29 +117,6 @@ function EmptyState() {
 const Row = ({ k, v, ok }: { k: string; v: string; ok: boolean }) => (
   <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{k}</dt><dd className={`font-medium ${ok ? '' : 'text-warm'}`}>{v}</dd></div>
 );
-
-function Diagram() {
-  return (
-    <svg viewBox="0 0 760 230" className="mt-4 h-auto w-full" role="img" aria-label="Diagram: the statement is parsed and sorted by Gemini Nano on the laptop; only anonymous category totals pass the payload guard to Gemini in the cloud.">
-      <rect x="10" y="20" width="500" height="190" rx="18" fill="#e3f0ec" stroke="#0f6b5c" strokeDasharray="6 5" />
-      <text x="30" y="46" fontSize="13" fontWeight="700" fill="#0a4f44" fontFamily="Inter, sans-serif">YOUR LAPTOP (browser tab) - privacy boundary</text>
-      {[['Statement CSV / PDF', 30], ['Rules + Gemini Nano', 190], ['Totals + payload guard', 350]].map(([t, x]) => (
-        <g key={t as string}><rect x={x as number} y="90" width="140" height="62" rx="12" fill="#fff" stroke="#e6e0d3" /><text x={(x as number) + 70} y="126" textAnchor="middle" fontSize="13" fontWeight="600" fill="#15221e" fontFamily="Inter, sans-serif">{t as string}</text></g>
-      ))}
-      <path d="M170 121h16M330 121h16" stroke="#0f6b5c" strokeWidth="2.5" markerEnd="url(#a2)" />
-      <text x="260" y="180" textAnchor="middle" fontSize="11" fill="#56645f" fontFamily="Inter, sans-serif">ONLY_ON_DEVICE: throws instead of falling back</text>
-      <path d="M490 121h84" stroke="#c76a2b" strokeWidth="2.5" strokeDasharray="6 5" markerEnd="url(#a1)" />
-      <text x="532" y="110" textAnchor="middle" fontSize="11" fontWeight="600" fill="#a4511a" fontFamily="Inter, sans-serif">category totals</text>
-      <rect x="580" y="80" width="170" height="82" rx="14" fill="#fbeadb" stroke="#c76a2b" />
-      <text x="665" y="116" textAnchor="middle" fontSize="13" fontWeight="600" fill="#15221e" fontFamily="Inter, sans-serif">Gemini (cloud)</text>
-      <text x="665" y="136" textAnchor="middle" fontSize="11" fill="#56645f" fontFamily="Inter, sans-serif">ONLY_IN_CLOUD + App Check</text>
-      <defs>
-        <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#c76a2b" /></marker>
-        <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#0f6b5c" /></marker>
-      </defs>
-    </svg>
-  );
-}
 
 function SelfTestLab({ device, aiConfigured }: { device: DeviceState; aiConfigured: boolean }) {
   const [running, setRunning] = useState(false);
