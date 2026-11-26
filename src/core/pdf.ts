@@ -16,7 +16,7 @@ export class PdfPasswordError extends Error {
 export async function openPdfWith(lib: PdfLib, data: Uint8Array, password?: string): Promise<PdfItem[][]> {
   let doc: PdfDoc;
   try {
-    doc = await lib.getDocument({ data: data.slice(), password, isEvalSupported: false }).promise;
+    doc = await lib.getDocument({ data: data.slice(), password, isEvalSupported: false, verbosity: 0 }).promise;
   } catch (e) {
     const err = e as { name?: string; code?: number };
     if (err?.name === 'PasswordException') throw new PdfPasswordError(err.code === 2 ? 'wrong' : 'need');
@@ -47,7 +47,13 @@ export interface PdfChecks {
 export interface PdfStatement {
   txns: RawTxn[]; rows: PdfTxn[]; opening: number | null; closing: number | null;
   currency: Currency; checks: PdfChecks; layout: string; error?: string;
+  /** Which reader produced the rows. */
+  strategy?: 'header' | 'header-free';
+  /** Set when rows were accepted with only partial verification. */
+  warning?: string;
 }
+
+export const UNREADABLE_PDF = "We couldn't read the table in this PDF. PDFs differ a lot between banks. Download the CSV from your bank instead, or try our sample.";
 
 function toLines(items: PdfItem[]): Line[] {
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
@@ -101,7 +107,11 @@ function parseSummary(lines: Line[]): PdfSummary | null {
   if (hi < 0 || !lines[hi + 1]) return null;
   const heads = lines[hi].items.map((it) => ({ s: it.str.toLowerCase(), c: it.x + it.w / 2 }));
   const val: Record<string, number> = {};
-  for (const it of lines[hi + 1].items) {
+  // Same number of values as headers: pair them in order (values are often left-aligned and narrower).
+  const tokens = lines[hi + 1].items.flatMap((it) => it.str.trim().split(/\s+/));
+  if (tokens.length === heads.length) {
+    tokens.forEach((t, i) => { const v = parseAmount(t); if (v != null) val[heads[i].s] = Math.abs(v); });
+  } else for (const it of lines[hi + 1].items) {
     const c = it.x + it.w / 2;
     const h = heads.reduce((a, b) => (Math.abs(b.c - c) < Math.abs(a.c - c) ? b : a));
     const v = parseAmount(it.str);
@@ -112,17 +122,13 @@ function parseSummary(lines: Line[]): PdfSummary | null {
   return Object.values(s).every((x) => Number.isFinite(x)) ? s : null;
 }
 
-/** Parse text-based bank statement pages (SBI app and classic layouts and similar tables). */
-export function parseStatementPages(pages: PdfItem[][]): PdfStatement {
-  const allText = pages.flat().map((i) => i.str).join(' ');
-  const currency = detectCurrency(allText);
-  const empty = { txns: [], rows: [], opening: null, closing: null, currency, checks: { balance: null, summary: { found: false, matches: false, problems: [] } }, layout: 'PDF' };
-  if (!pages.some((p) => p.length > 0)) return { ...empty, error: "This PDF looks like a scanned picture, so it can't be read here. Download the CSV or a text PDF from your bank." };
+interface ReadResult { rows: PdfTxn[]; summary: PdfSummary | null; layout: string; strategy: 'header' | 'header-free' }
 
+/** Reader 1: a table with recognisable header words (date, details, debit, credit, balance). */
+function readWithHeaders(pages: PdfItem[][], fallbackYear: number): ReadResult | null {
   const rows: PdfTxn[] = [];
   let summary: PdfSummary | null = null;
   let layout = '';
-  const fallbackYear = Number(/\b(20\d{2})\b/.exec(allText)?.[1] ?? new Date().getFullYear());
   for (const page of pages) {
     const lines = toLines(page);
     summary = summary ?? parseSummary(lines);
@@ -160,10 +166,102 @@ export function parseStatementPages(pages: PdfItem[][]): PdfStatement {
     }
     finish();
   }
-  if (!layout) return { ...empty, error: "I couldn't recognise the table layout in this PDF. Try downloading the CSV statement from your bank instead." };
+  return layout ? { rows, summary, layout, strategy: 'header' } : null;
+}
 
-  const valid = rows.filter((r) => r.date && (r.debit > 0 || r.credit > 0)).map((r) => ({ ...r, details: r.details.replace(/\s+/g, ' ') }));
-  if (!valid.length) return { ...empty, layout, error: "I found a table but no transactions in it. Try the bank's CSV statement instead." };
+// ---------------- Reader 2: header-free (only "Balance", or nothing, in the text layer) ----------------
+const AMOUNT_TOKEN = /^(?:\d{1,3}(?:,\d{2,3})*|\d+)\.\d{2}(?:\s?(?:CR|DR))?$/i;
+const BRANCH_REF = /\s*\d{6,}\s+AT\s+\d+\s*$/i;
+const firstDate = (s: string) => { const tok = s.trim().split(/\s+/)[0] ?? ''; return parseDate(tok, 'DMY'); };
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Pure function over text items: rows start at a line whose left-most item is a date at the table's left edge.
+ * The right-most amount on the date line is the running balance; the other amount is the transaction.
+ * Debit or credit comes from the balance chain, cross-checked by amount column positions and WDL/DEP TFR hints.
+ */
+export function readHeaderFree(pages: PdfItem[][]): ReadResult | null {
+  type Raw = { date: string; amount: number | null; amountRight: number; balance: number | null; first: string; lines: Line[]; descLeft: number; amtLeft: number };
+  const raws: Raw[] = [];
+  let summary: PdfSummary | null = null;
+  const descRights: number[] = [];
+  for (const page of pages) {
+    const lines = toLines(page);
+    summary = summary ?? parseSummary(lines);
+    const dateLines = lines.filter((l) => firstDate(l.items[0].str));
+    if (!dateLines.length) continue;
+    const leftEdge = Math.min(...dateLines.map((l) => l.items[0].x));
+    let cur: Raw | null = null;
+    for (const line of lines) {
+      if (/^(statement summary|page no)/i.test(line.text.trim()) || /computer generated|please do not share/i.test(line.text)) { cur = null; continue; }
+      const lead = line.items[0];
+      const date = Math.abs(lead.x - leftEdge) <= 6 ? firstDate(lead.str) : null;
+      if (date) {
+        // skip the leading date item(s): transaction date and value date
+        let k = 0;
+        while (k < line.items.length && line.items[k].str.trim().split(/\s+/).every((t) => parseDate(t, 'DMY'))) k++;
+        const rest = line.items.slice(k);
+        const nums = rest.filter((it) => AMOUNT_TOKEN.test(it.str.trim()));
+        const amtLeft = Math.min(...rest.filter((it) => AMOUNT_TOKEN.test(it.str.trim()) || it.str.trim() === '-').map((it) => it.x), Infinity);
+        const desc = rest.filter((it) => it.x < amtLeft && !AMOUNT_TOKEN.test(it.str.trim()) && it.str.trim() !== '-');
+        const bal = nums.length ? nums[nums.length - 1] : null;
+        const amt = nums.length >= 2 ? nums[nums.length - 2] : null;
+        const descLeft = desc.length ? desc[0].x : (rest[0]?.x ?? lead.x + 50);
+        cur = {
+          date, balance: bal ? Math.abs(parseAmount(bal.str)!) : null, amount: amt ? Math.abs(parseAmount(amt.str)!) : null, amountRight: amt ? amt.x + amt.w : 0,
+          first: desc.map((d) => d.str).join(' ').trim(), lines: [], descLeft, amtLeft,
+        };
+        raws.push(cur);
+        continue;
+      }
+      if (!cur) continue;
+      const items = line.items.filter((it) => it.x >= cur!.descLeft - 6 && it.x < cur!.amtLeft);
+      if (items.length) { const l = { ...line, items, text: items.map((i) => i.str).join(' ') }; cur.lines.push(l); descRights.push(Math.max(...items.map((i) => i.x + i.w))); }
+    }
+  }
+  if (!raws.length) return null;
+  const widest = descRights.length ? Math.max(...descRights) : Infinity;
+
+  // Column clusters of the transaction amounts: right-most cluster = credit, the one before = debit.
+  const rights = raws.filter((r) => r.amount != null).map((r) => r.amountRight).sort((a, b) => a - b);
+  const split = rights.length ? (() => { let best = -1, gap = 0; for (let i = 1; i < rights.length; i++) if (rights[i] - rights[i - 1] > gap) { gap = rights[i] - rights[i - 1]; best = i; } return gap > 15 ? (rights[best - 1] + rights[best]) / 2 : null; })() : null;
+
+  const rows: PdfTxn[] = [];
+  let prev: number | null = summary?.broughtForward ?? null;
+  for (const r of raws) {
+    if (r.amount == null || r.balance == null) { prev = r.balance ?? prev; continue; }
+    let isCredit: boolean;
+    if (prev != null && Math.abs(r2(prev - r.amount) - r.balance) <= 0.01) isCredit = false;
+    else if (prev != null && Math.abs(r2(prev + r.amount) - r.balance) <= 0.01) isCredit = true;
+    else if (split != null) isCredit = r.amountRight > split;
+    else isCredit = /^DEP TFR\b/i.test(r.first);
+    // description: drop a bare WDL/DEP TFR first line, cut at the branch reference, join wrapped lines
+    const parts: string[] = [];
+    if (r.first && !/^(WDL|DEP) TFR$/i.test(r.first)) parts.push(r.first);
+    let lastRight = 0;
+    for (const l of r.lines) {
+      let t = l.text.trim();
+      const cut = BRANCH_REF.test(t);
+      if (cut) t = t.replace(BRANCH_REF, '').trim();
+      if (t) {
+        const prevText = parts[parts.length - 1];
+        const noSpace = prevText != null && (prevText.endsWith('/') || t.startsWith('/') || Math.abs(lastRight - widest) <= 2.5);
+        if (prevText != null) parts[parts.length - 1] = prevText + (noSpace ? '' : ' ') + t; else parts.push(t);
+        lastRight = Math.max(...l.items.map((i) => i.x + i.w));
+      }
+      if (cut) break;
+    }
+    rows.push({ date: r.date, details: parts.join(' ').trim(), debit: isCredit ? 0 : r.amount, credit: isCredit ? r.amount : 0, balance: r.balance });
+    prev = r.balance;
+  }
+  return rows.length ? { rows, summary, layout: 'PDF statement (no header words)', strategy: 'header-free' } : null;
+}
+
+/** Validation shared by both readers: running-balance chain and statement summary. */
+function finalize(res: ReadResult, currency: Currency): PdfStatement {
+  const { summary, layout, strategy } = res;
+  const valid = res.rows.filter((r) => r.date && (r.debit > 0 || r.credit > 0)).map((r) => ({ ...r, details: r.details.replace(/\s+/g, ' ') }));
+  if (!valid.length) return { txns: [], rows: [], opening: null, closing: null, currency, layout, strategy, checks: { balance: null, summary: { found: !!summary, matches: false, problems: [] } }, error: UNREADABLE_PDF };
 
   // (a) running-balance check
   let balance: PdfChecks['balance'] = null;
@@ -199,7 +297,34 @@ export function parseStatementPages(pages: PdfItem[][]): PdfStatement {
   }
   const txns: RawTxn[] = valid.map((r, id) => ({ id, date: r.date, description: r.details, amount: Math.round((r.credit - r.debit) * 100) / 100 }));
   return {
-    txns, rows: valid, opening, closing, currency, layout,
+    txns, rows: valid, opening, closing, currency, layout, strategy,
     checks: { balance, summary: { found: !!summary, matches: !!summary && problems.length === 0, problems } },
   };
+}
+
+const validates = (s: PdfStatement) => !s.error && ((!!s.checks.balance && s.checks.balance.checked > 0 && s.checks.balance.ok === s.checks.balance.checked) || s.checks.summary.matches);
+
+/**
+ * Parse text-based bank statement pages. Strategy: header-based reader first, then the header-free reader;
+ * accept the first that validates (balance chain or summary totals). A header-free result with at least 80% of
+ * rows chaining is accepted with a warning; otherwise the PDF is reported as unreadable.
+ */
+export function parseStatementPages(pages: PdfItem[][]): PdfStatement {
+  const allText = pages.flat().map((i) => i.str).join(' ');
+  const currency = detectCurrency(allText);
+  const empty = { txns: [], rows: [], opening: null, closing: null, currency, checks: { balance: null, summary: { found: false, matches: false, problems: [] } }, layout: 'PDF' };
+  if (!pages.some((p) => p.length > 0)) return { ...empty, error: "This PDF looks like a scanned picture, so it can't be read here. Download the CSV or a text PDF from your bank." };
+  const fallbackYear = Number(/\b(20\d{2})\b/.exec(allText)?.[1] ?? new Date().getFullYear());
+
+  const a = readWithHeaders(pages, fallbackYear);
+  const resA = a ? finalize(a, currency) : null;
+  if (resA && validates(resA)) return resA;
+  const b = readHeaderFree(pages);
+  const resB = b ? finalize(b, currency) : null;
+  if (resB && validates(resB)) return resB;
+  const bal = resB?.checks.balance;
+  if (resB && !resB.error && bal && bal.checked > 0 && bal.ok / bal.checked >= 0.8) {
+    return { ...resB, warning: `We could only verify ${bal.ok} of ${bal.checked} rows. Check the totals before trusting the plan.` };
+  }
+  return { ...empty, layout: resA?.layout ?? resB?.layout ?? 'PDF', error: UNREADABLE_PDF };
 }

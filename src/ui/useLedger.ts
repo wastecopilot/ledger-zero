@@ -10,7 +10,7 @@ import { detectRecurring } from '../core/recurring';
 import { setDisplayCurrency } from './format';
 
 export type Stage = 'landing' | 'mapping' | 'review' | 'sorting' | 'dashboard';
-export interface PdfInfo { layout: string; checks: PdfChecks; txns: RawTxn[]; opening: number | null; closing: number | null }
+export interface PdfInfo { layout: string; checks: PdfChecks; txns: RawTxn[]; opening: number | null; closing: number | null; warning?: string }
 export type PasswordPrompt = { wrong: boolean } | null;
 
 export function useLedger() {
@@ -57,7 +57,7 @@ export function useLedger() {
       const s = parseStatementPages(pages);
       if (s.error) { setError(s.error); setStage('landing'); return; }
       setCurrency(s.currency); setFlipped(false);
-      setPdf({ layout: s.layout, checks: s.checks, txns: s.txns, opening: s.opening, closing: s.closing });
+      setPdf({ layout: s.layout, checks: s.checks, txns: s.txns, opening: s.opening, closing: s.closing, warning: s.warning });
       setStage('review');
     } catch (e) {
       if (e instanceof PdfPasswordError) { setPasswordPrompt({ wrong: e.reason === 'wrong' || !!password }); return; }

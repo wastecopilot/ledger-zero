@@ -6,6 +6,7 @@ import { logTotals } from '../ai/routingLog';
 import { warmUp } from '../ai/device';
 import { PLAN_REQUEST } from '../ai/coach';
 import { CURRENCIES, type ColumnMapping, type Currency, type DateOrder } from '../core/csv';
+import { UNREADABLE_PDF } from '../core/pdf';
 import { buildPacket } from '../core/packet';
 import { clearCache, loadCache } from '../data/db';
 import { prepareTxns } from '../core/pipeline';
@@ -194,7 +195,13 @@ function UploadStep({ ledger }: { ledger: Ledger }) {
         <p className="mt-4 text-sm"><button className="link font-medium" onClick={() => void sample()}>Try a sample file</button> <span className="text-muted">(made-up transactions)</span></p>
       </div>
       {ledger.busy && !ledger.passwordPrompt && <div className="mt-6 space-y-2" aria-live="polite"><p className="text-center text-sm text-muted">Opening your PDF…</p><div className="skeleton h-3" /></div>}
-      {ledger.error && <div className="mt-6"><Notice tone="error">{ledger.error}</Notice></div>}
+      {ledger.error && <div className="mt-6"><Notice tone="error">{ledger.error}</Notice>
+        {ledger.error === UNREADABLE_PDF && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn btn-primary btn-sm" onClick={() => void sample()}>Try a sample file</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => input.current?.click()}>Choose another file</button>
+          </div>
+        )}</div>}
       <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><Lock size={13} aria-hidden /> Scanned PDFs and Excel files aren't supported yet. Most banks offer a CSV download.</p>
     </div>
   );
@@ -257,6 +264,7 @@ function ReviewStep({ ledger, device, aiConfigured, onAnalyze, onBasic, onDirect
         <ul className="mt-5 space-y-2.5">
           {pdf ? (
             <>
+              {pdf.warning && <li><Notice tone="warn">{pdf.warning}</Notice></li>}
               {b && <Check ok={b.ok === b.checked}>{b.ok === b.checked ? `Every row adds up with the running balance (${b.ok} of ${b.checked}).` : `${b.ok} of ${b.checked} rows add up with the running balance. ${b.firstMismatch ?? ''}`}</Check>}
               {s?.found && <Check ok={s.matches}>{s.matches ? 'Totals match your statement.' : `Totals don't fully match your statement: ${s.problems.join('; ')}.`}</Check>}
             </>
