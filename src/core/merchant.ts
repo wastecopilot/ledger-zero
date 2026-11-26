@@ -1,3 +1,5 @@
+import { bankTransferName } from './display';
+
 const PREFIX = /^(WDL TFR|DEP TFR|POS|DEBIT|CHECKCARD|CHECK CARD|PURCHASE|ACH|VISA|RECURRING|PMNT|PAYMENT TO|CARD)\b[\s:#-]*/;
 const WRAPPER = /^(SQ|TST|SP|PAYPAL|PP|PYPL)\s*\*\s*/;
 
@@ -24,6 +26,8 @@ export function normalizeUpi(desc: string): string | null {
 export function normalizeMerchant(desc: string): string {
   const upi = normalizeUpi(desc);
   if (upi) return upi;
+  const neft = bankTransferName(desc); // NEFT CR-<NAME>-<NOTE>
+  if (neft) return neft;
   let s = desc.toUpperCase().trim();
   for (let i = 0; i < 3; i++) s = s.replace(PREFIX, '');
   s = s.replace(WRAPPER, '');

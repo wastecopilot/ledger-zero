@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import Papa from 'papaparse';
-import { ArrowDownRight, ArrowUpRight, Download, FileUp, PieChart as PieIcon, Receipt, Repeat, Search, Sparkles, Wallet } from 'lucide-react';
+import { CheckCircle2, ArrowDownRight, ArrowUpRight, Download, FileUp, PieChart as PieIcon, Receipt, Repeat, Search, Sparkles, Wallet } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CATEGORIES, NON_SPEND, type Category } from '../core/categories';
 import { perMonth } from '../core/aggregate';
+import { displayName } from '../core/display';
+import { buildExportCsv, exportFileName } from '../core/exportCsv';
 import { isSubscription } from '../core/recurring';
 import { Notice } from './common';
 import { CAT_COLORS, money, money2, moneyCompact, monthLabel, pct } from './format';
@@ -13,7 +14,7 @@ import type { Ledger } from './useLedger';
 
 export const shortDate = (iso: string, withYear = false) =>
   new Date(iso + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
-const cleanName = (m: string) => m.replace(/\s*\([^)]*\)\s*$/, '');
+const cleanName = displayName;
 
 export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: Ledger; aiConfigured: boolean; onShowShared: () => void }) {
   const { summary: s, recurring, txns } = ledger;
@@ -27,11 +28,14 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
   const yearlySubs = subs.reduce((a, r) => a + r.annual, 0);
   const biggest = useMemo(() => txns.filter((t) => t.amount < 0 && !NON_SPEND.includes(t.category)).sort((a, b) => a.amount - b.amount)[0], [txns]);
 
+  const [withRaw, setWithRaw] = useState(false);
+  const [toast, setToast] = useState(false);
   function exportCsv() {
-    const csv = Papa.unparse(txns.map((t) => ({ Date: t.date, Merchant: cleanName(t.merchant), Description: t.description, Category: t.category, Amount: t.amount.toFixed(2) })));
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: ledger.fileName.replace(/\.(csv|pdf)$/i, '') + '-categorised.csv' });
+    const csv = buildExportCsv(txns, recurring, ledger.currency, withRaw);
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: exportFileName(txns) });
     a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setToast(true); setTimeout(() => setToast(false), 4000);
   }
 
   return (
@@ -42,6 +46,7 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
           <h1 className="display mt-1 text-4xl">Your money, {range} <span className="text-muted">· {s.periodDays} days</span></h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" className="h-4 w-4 accent-[#0f6b5c]" checked={withRaw} onChange={(e) => setWithRaw(e.target.checked)} />Include original bank text</label>
           <button className="btn btn-ghost btn-sm" onClick={exportCsv}><Download size={15} /> Export categorised CSV</button>
           <button className="btn btn-ghost btn-sm" onClick={ledger.reset}><FileUp size={15} /> Load another file</button>
         </div>
@@ -112,6 +117,11 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
         )}
       </section>
 
+      {toast && (
+        <motion.div role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-2xl bg-ink px-5 py-3 text-sm text-white shadow-xl">
+          <CheckCircle2 size={17} className="text-accent-soft" aria-hidden /> Saved to your downloads. This file never left your laptop.
+        </motion.div>
+      )}
       <SavingsPlan ledger={ledger} aiConfigured={aiConfigured} onShowShared={onShowShared} />
       <Transactions ledger={ledger} />
     </div>
