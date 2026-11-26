@@ -4,16 +4,19 @@ import heroSvg from '../assets/hero-privacy.svg?raw';
 import { ArrowRight, BadgeCheck, CalendarClock, ChevronDown, FileText, Laptop, Lock, MessageCircleQuestion, PiggyBank, Repeat, ShieldCheck, Sparkles, Tags, Upload } from 'lucide-react';
 import { Link, Logo, navigate, SiteFooter } from './common';
 import type { Ledger } from './useLedger';
+import { setHandoff } from './handoff';
 
 const fadeUp = { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: 0.5 } };
 
 export function LandingPage({ ledger }: { ledger: Ledger }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const open = (f?: File) => { if (!f) return; void ledger.loadFile(f); navigate('/app'); };
-  async function sample() {
-    const res = await fetch('/sample-statement.csv');
-    ledger.loadText('sample-statement.csv', await res.text());
+  void ledger; // the workspace consumes the handoff and loads the file
+  // A chosen or dropped file is handed to /app in memory; cancelling the picker keeps you here.
+  const open = (f?: File) => { if (!f) return; setHandoff({ kind: 'file', file: f }); navigate('/app'); };
+  const pick = () => { if (input.current) { input.current.value = ''; input.current.click(); } };
+  function sample() {
+    setHandoff({ kind: 'sample' });
     navigate('/app');
   }
 
@@ -33,26 +36,32 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
 
       <main id="main">
         {/* Hero */}
-        <section className="wrap grid items-center gap-10 pb-20 pt-12 md:pt-20 min-[900px]:grid-cols-[1fr_minmax(0,600px)] min-[900px]:gap-12"
-          onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+        <section className={`wrap relative grid items-center gap-10 pb-20 pt-12 md:pt-20 min-[900px]:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] min-[900px]:gap-10 ${over ? 'rounded-3xl outline-2 outline-dashed outline-accent' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
           onDrop={(e) => { e.preventDefault(); setOver(false); open(e.dataTransfer.files[0]); }}>
+          {over && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-3xl bg-accent-soft/90" aria-live="polite">
+              <p className="display flex items-center gap-3 text-3xl text-accent-dark"><Upload size={28} aria-hidden /> Drop to analyse privately</p>
+            </div>
+          )}
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
             <p className="eyebrow">Private money coaching</p>
-            <h1 className="display mt-4 text-5xl leading-[1.05] md:text-6xl">An AI money coach that never sees your transactions.</h1>
+            <h1 className="display mt-4 text-[clamp(2.25rem,3.8vw,3.4rem)] leading-[1.08] [text-wrap:balance]">An AI money coach that never sees your transactions.</h1>
             <p className="mt-5 max-w-xl text-lg text-muted">Your statement is sorted by private AI on your laptop. Only category totals ever reach the cloud, and only when you ask for a savings plan.</p>
-            <div className={`mt-8 flex flex-wrap items-center gap-5 rounded-2xl transition ${over ? 'bg-accent-soft p-3' : ''}`}>
+            <div className="mt-8 flex flex-wrap items-center gap-5">
               <input ref={input} type="file" accept=".csv,.pdf,text/csv,application/pdf" className="sr-only" aria-label="Choose a bank statement" onChange={(e) => open(e.target.files?.[0])} />
-              <button className="btn btn-primary px-6 py-3.5 text-base" onClick={() => input.current?.click()}><Upload size={18} /> Drop a bank statement</button>
-              <button className="link text-sm" onClick={() => void sample()}>Try a sample file</button>
+              <button className="btn btn-primary px-6 py-3.5 text-base" onClick={pick}><Upload size={18} /> Drop a bank statement</button>
+              <button className="link text-sm" onClick={sample}>Try a sample file</button>
             </div>
-            <ul className="mt-8 flex flex-wrap gap-2" aria-label="Highlights">
-              {[[FileText, 'CSV and PDF'], [Lock, 'Password-protected PDFs'], [BadgeCheck, 'Free, no sign-up'], [Laptop, 'Works in Chrome on desktop']].map(([Icon, t]) => {
-                const I = Icon as typeof FileText;
-                return <li key={t as string} className="chip text-muted"><I size={14} className="text-accent" aria-hidden />{t as string}</li>;
-              })}
-            </ul>
           </motion.div>
           <HeroIllustration />
+          <ul className="flex flex-wrap gap-2 min-[900px]:col-span-2 min-[900px]:-mt-4 min-[1100px]:flex-nowrap min-[1100px]:gap-1.5" aria-label="Highlights">
+            {[[FileText, 'CSV and PDF'], [Lock, 'Password-protected PDFs'], [BadgeCheck, 'Free, no sign-up'], [Laptop, 'Works in Chrome on desktop']].map(([Icon, t]) => {
+              const I = Icon as typeof FileText;
+              return <li key={t as string} className="chip whitespace-nowrap text-muted min-[1100px]:px-2.5 min-[1100px]:text-[0.78rem]"><I size={14} className="text-accent" aria-hidden />{t as string}</li>;
+            })}
+          </ul>
         </section>
 
         {/* How it works */}
@@ -100,7 +109,7 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
         <section className="wrap mt-20">
           <motion.div {...fadeUp} className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-accent px-8 py-10 text-white md:flex-row md:items-center">
             <div><h2 className="display text-3xl">See where your money goes, privately.</h2><p className="mt-2 text-white/80">No account. Nothing uploaded.</p></div>
-            <Link to="/app" className="btn bg-white text-accent-dark hover:bg-paper">Open the app <ArrowRight size={18} /></Link>
+            <button className="btn bg-white text-accent-dark hover:bg-paper" onClick={pick}><Upload size={18} /> Drop a bank statement <ArrowRight size={18} /></button>
           </motion.div>
         </section>
       </main>
@@ -147,7 +156,7 @@ function HeroIllustration() {
   const reduce = useReducedMotion();
   return (
     <motion.div
-      className="order-first mx-auto w-full max-w-[600px] min-[900px]:order-none [&>svg]:h-auto [&>svg]:w-full"
+      className="order-first mx-auto w-full max-w-[600px] self-center min-[900px]:order-none [&>svg]:h-auto [&>svg]:w-full"
       initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.8, delay: 0.15 }}
       dangerouslySetInnerHTML={{ __html: heroSvg }}
     />

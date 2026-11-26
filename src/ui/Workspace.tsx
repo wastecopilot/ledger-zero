@@ -14,6 +14,7 @@ import { RequestView } from './RequestView';
 import { clearUiStore, useUiStore } from './store';
 import { clearSessionData } from './sessionData';
 import { useLog } from './useLog';
+import { takeHandoff } from './handoff';
 import type { DeviceState } from './useDevice';
 import type { Ledger } from './useLedger';
 
@@ -21,6 +22,15 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
   const [sharedOpen, setSharedOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [basicReason, setBasicReason] = useState<string | null>(null);
+
+  // Consume a file or sample handed over from the landing page (once; never stored).
+  useEffect(() => {
+    const h = takeHandoff();
+    if (!h) return;
+    if (h.kind === 'file') void ledger.loadFile(h.file);
+    else void fetch('/sample-statement.csv').then((r) => r.text()).then((t) => ledger.loadText('sample-statement.csv', t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** The "Analyze" click is the user gesture that may start the one-time private AI download. */
   async function analyze() {
