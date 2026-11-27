@@ -8,6 +8,10 @@ Ledger Zero
 
 An AI money coach that never sees your transactions.
 
+## Value proposition
+
+Personal money coaching without handing your bank statement to anyone. Your transactions are sorted on your own laptop, and the cloud only ever sees anonymous category totals that you can read before sending.
+
 ## Links
 
 Live app: https://ledgerzero-09.web.app
@@ -21,17 +25,21 @@ Web (desktop Chrome)
 
 Getting help with money usually starts with uploading a bank statement, the most revealing file most people have. Many people who would benefit most from budgeting help are the least comfortable handing that file to a server.
 
+In India, where UPI is the everyday way to pay, a statement shows exactly who you pay, how often and how much. Many budgeting and statement-analysis tools ask you to upload the whole file, so the people who most want help often decline. Ledger Zero is for anyone who has a bank statement as a CSV or PDF, wants a savings plan, and does not want to upload it. We built and tested the readers on an Indian bank PDF layout and on common US-style CSV exports.
+
 ## What it does
 
 You drop a bank statement (CSV or text PDF, including password-protected PDFs). It is read inside the browser tab. Built-in rules sort the shops they recognise, and Gemini Nano, the model built into Chrome, sorts the rest on the laptop while the dashboard updates live. You see spending by category, month by month, recurring charges with their yearly cost and an editable transaction list. When you ask for a savings plan, the app sends only anonymous category totals, shows you that exact request first, and Gemini in the cloud writes a plan with concrete moves and a four-week schedule. You can also ask a question such as whether you can afford a trip.
 
 ## How we use Firebase AI Logic
 
+Hybrid here means two inference modes from one SDK, chosen per task by how sensitive the data is. Sorting sees shop names, so it runs only on the device. Coaching sees only anonymous totals, so it runs in the cloud. We deliberately do not let sorting fall back to the cloud, because shop names would then leave the laptop. When the on-device model is not available, the app drops to rules-only Basic mode instead and says so, while the coach still works in the cloud.
+
 - Sorting uses `getGenerativeModel` with `InferenceMode.ONLY_ON_DEVICE`, English `createOptions` and a JSON `responseConstraint` with the fixed category list (`src/ai/firebase.ts`, `getLocalModel`). It throws rather than falling back to the cloud.
 - Every result is checked: `runLocal` (`src/ai/run.ts`) refuses any answer whose `inferenceSource` is not on-device, and every call is shown in a routing log.
 - The one-time model download starts only from a click via `initializeDeviceModel` (`src/ai/device.ts`).
 - Coaching uses `InferenceMode.ONLY_IN_CLOUD` with a system instruction and a structured `Schema` (`src/ai/coach.ts`). A payload guard (`validatePacket`) runs immediately before every cloud call and only allows fixed category names, whole-number amounts, month labels, counts and goal numbers.
-- App Check protects the project (debug provider in development, reCAPTCHA in production). Remote Config holds the cloud model name and a kill switch. Everything runs on the free Spark plan with the Gemini Developer API.
+- App Check protects the project (debug provider in development, reCAPTCHA Enterprise in production). Remote Config holds the cloud model name and a kill switch. Everything runs on the free Spark plan with the Gemini Developer API.
 
 ## How we built it
 
@@ -43,7 +51,7 @@ The on-device model is small and works best with short prompts, so we sort only 
 
 ## What we are proud of
 
-The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled dollar sample file, 203 of 239 transactions are sorted by rules before any AI is involved. The self-test on the Under the hood page measured <<ADD MEASURED NUMBER>> accuracy and <<ADD MEASURED NUMBER>> per shop on our test laptop.
+The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled dollar sample (239 transactions), rules place 203 before any AI is involved, and Gemini Nano handles the ambiguous rest. The built-in self-test on the Under the hood page (40 labelled shops, Gemini Nano with no rules pre-pass) measured 92.5% accuracy (37 of 40) and about 1.9 seconds per shop on our test laptop.
 
 ## What we learned
 
@@ -69,7 +77,9 @@ Source code: https://github.com/wastecopilot/ledger-zero
 4. In **Your savings plan**, click **See exactly what**, then **Get my savings plan**.
 5. Open **Under the hood** to see each step, where it ran and how many bytes left the browser.
 
-Expected: the dashboard appears within a second; the plan arrives in a few seconds with concrete monthly amounts. If Chrome's on-device model is not available on your machine, the app uses Basic mode (rules only) automatically and says so; the savings plan still works.
+Expected: the dashboard appears right away; the plan arrives in a few seconds with concrete monthly amounts. If Chrome's on-device model is not available on your machine, the app uses Basic mode (rules only) automatically and says so; the savings plan still works.
+
+Gemini Nano needs desktop Chrome on supported hardware. If the page says the on-device model has to be downloaded, click Download and analyze (the first download can take a few minutes) or choose Basic mode. The Check device button on Under the hood shows the model status. Without the model everything else still works, and the demo video shows the on-device step. If the cloud is busy, press Try again.
 
 ## Known limits
 

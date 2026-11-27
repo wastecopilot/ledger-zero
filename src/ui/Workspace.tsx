@@ -15,7 +15,8 @@ import { kb, money2 } from './format';
 import { PasswordModal } from './PasswordModal';
 import { RequestView } from './RequestView';
 import { clearUiStore, useUiStore } from './store';
-import { clearSessionData } from './sessionData';
+import { clearSessionData, useSessionData } from './sessionData';
+import { privacyChipLabel } from './chip';
 import { useLog } from './useLog';
 import { hasHandoff, takeHandoff } from './handoff';
 import { fetchSample, otherSample, preferredSample, switchLabel, type SampleId } from './samples';
@@ -100,6 +101,7 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
 
 // ---------------- privacy chip + popover ----------------
 function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: () => void }) {
+  const sessionLog = useSessionData().log; // whole tab session, so the label stays honest across files
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [forgotToast, setForgotToast] = useState(false);
@@ -125,7 +127,7 @@ function PrivacyChip({ ledger, onShowShared }: { ledger: Ledger; onShowShared: (
   return (
     <div ref={ref} className="relative">
       <button className="chip border-accent/30 bg-accent-soft text-accent-dark" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>
-        <ShieldCheck size={15} aria-hidden /> Private · nothing uploaded <ChevronDown size={14} aria-hidden />
+        <ShieldCheck size={15} aria-hidden /> {privacyChipLabel(sessionLog)} <ChevronDown size={14} aria-hidden />
       </button>
       <AnimatePresence>
         {open && (
