@@ -5,6 +5,7 @@ import { ArrowRight, BadgeCheck, CalendarClock, ChevronDown, FileText, Laptop, L
 import { Link, Logo, navigate, SiteFooter } from './common';
 import type { Ledger } from './useLedger';
 import { setHandoff } from './handoff';
+import { otherSample, preferredSample, switchLabel, type SampleId } from './samples';
 
 const fadeUp = { initial: { opacity: 0, y: 16 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-60px' }, transition: { duration: 0.5 } };
 
@@ -15,8 +16,9 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
   // A chosen or dropped file is handed to /app in memory; cancelling the picker keeps you here.
   const open = (f?: File) => { if (!f) return; setHandoff({ kind: 'file', file: f }); navigate('/app'); };
   const pick = () => { if (input.current) { input.current.value = ''; input.current.click(); } };
-  function sample() {
-    setHandoff({ kind: 'sample' });
+  const preferred = preferredSample();
+  function sample(which: SampleId = preferred) {
+    setHandoff({ kind: 'sample', which });
     navigate('/app');
   }
 
@@ -52,7 +54,10 @@ export function LandingPage({ ledger }: { ledger: Ledger }) {
             <div className="mt-8 flex flex-wrap items-center gap-5">
               <input ref={input} type="file" accept=".csv,.pdf,text/csv,application/pdf" className="sr-only" aria-label="Choose a bank statement" onChange={(e) => open(e.target.files?.[0])} />
               <button className="btn btn-primary px-6 py-3.5 text-base" onClick={pick}><Upload size={18} /> Drop a bank statement</button>
-              <button className="link text-sm" onClick={sample}>Try a sample file</button>
+              <span className="flex flex-col text-sm">
+                <span><button className="link" onClick={() => sample()}>Try a sample file</button> <span className="text-muted">(made-up transactions)</span></span>
+                <span className="mt-1 text-xs text-muted"><button className="underline underline-offset-2 hover:text-ink" onClick={() => sample(otherSample(preferred))}>{switchLabel(preferred)}</button> (made-up transactions)</span>
+              </span>
             </div>
           </motion.div>
           <HeroIllustration />

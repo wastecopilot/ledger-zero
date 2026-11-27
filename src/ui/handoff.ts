@@ -2,7 +2,8 @@
  * In-memory handoff from the landing page to /app. Never persisted (no localStorage / sessionStorage):
  * the File object only lives in this module until the workspace consumes it.
  */
-export type Handoff = { kind: 'file'; file: File } | { kind: 'sample' };
+import type { SampleId } from './samples';
+export type Handoff = { kind: 'file'; file: File } | { kind: 'sample'; which: SampleId };
 let pending: Handoff | null = null;
 
 export const setHandoff = (h: Handoff) => { pending = h; };

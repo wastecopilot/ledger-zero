@@ -14,7 +14,7 @@ Source code: https://github.com/wastecopilot/ledger-zero
 
 30-second test on desktop Chrome:
 
-1. Open the link and click **Try a sample file** (a synthetic, made-up statement).
+1. Open the link and click **Try a sample file**. There are two made-up statements: a rupee (INR) one and a dollar (USD) one. The app picks rupees when your browser is set to en-IN or the India time zone, dollars otherwise; the link under the button switches to the other.
 2. Click **Analyze my statement**. The dashboard opens at once; Gemini Nano sorts the remaining shops live, on your laptop.
 3. Scroll to **Your savings plan**, click **See exactly what** to read the request, then **Get my savings plan**.
 4. Open **Under the hood** to see every AI call with where it ran (laptop or cloud), its latency and the bytes sent.
@@ -40,7 +40,7 @@ The default cloud model is set in `DEFAULT_CLOUD_MODEL` (`src/ai/firebase.ts`) a
 
 Only when you click **Get my savings plan** or **Ask**, and only this packet (built by `buildPacket()` in `src/core/packet.ts` and checked by `validatePacket()`): currency, months covered, days covered, a short-statement flag, average monthly income and spend, savings rate, average monthly spend per fixed category, monthly spend and income per calendar month, subscription count and monthly total, your optional goal, and an optional question (max 300 characters, blocked if it contains 8+ consecutive digits or a shop name from your statement). Amounts are whole numbers. No merchants, dates, descriptions or individual amounts.
 
-Example, generated from the bundled synthetic sample file (602 bytes):
+Example, generated from the bundled synthetic dollar sample file (602 bytes):
 
 ```json
 {"v":1,"currency":"USD","monthCount":2.8,"periodDays":86,"shortStatement":false,
@@ -73,6 +73,8 @@ More detail: [SETUP.md](SETUP.md).
 - `npm run check:repo` and `npm run check:dist` check that no secrets, private files or the debug token are committed or shipped.
 
 ## Supported files and honest limits
+
+- Currency is detected from the file (₹, INR, Rs or Indian digit grouping means rupees; otherwise dollars) and can be changed on the Review step. Questions are answered in the statement's currency; a question that names a different currency is not sent and the app asks you to use the statement's currency.
 
 - CSV exports with a date, description and amount (or money out / money in) column, and text-based PDF statements, including password-protected ones. Everything is parsed in your browser.
 - The PDF reader needs a running-balance column to place and verify rows. Scanned PDFs and spreadsheet files (.xlsx) are not supported.

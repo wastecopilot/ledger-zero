@@ -11,6 +11,8 @@ import { Disclaimer, Notice } from './common';
 import { currencySymbol, formatMoney, money } from './format';
 import { setShared, setTechError } from './store';
 import type { Ledger } from './useLedger';
+import { exampleQuestions, goalPlaceholders } from './goal';
+import { currencyMismatchMessage } from '../core/currencyText';
 import { anyGoalFilled, formatAmountInput, goalFromInputs, monthWindow, parseOptionalAmount, toYm } from './goal';
 
 // Drop model caveats that repeat what the app already says (disclaimer, statement length).
@@ -67,10 +69,10 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
   const sorting = !!ledger.live?.running;
   const cloudReady = configStatus().cloudReady;
   const canSend = aiConfigured && cloudReady && enabled && online && !sorting;
-  const m = (n: number) => formatMoney(n, ledger.currency);
-  const big = ledger.currency === 'INR' ? 80 : 1;
-  const eg = (n: number) => (n * (ledger.currency === 'INR' ? 40 : 1)).toLocaleString(ledger.currency === 'INR' ? 'en-IN' : 'en-US');
-  const examples = [`Can I afford a ${m(1200 * big)} trip in March?`, `How can I save ${m(300 * big)} more a month?`, `How long to build a ${m(5000 * big)} emergency fund?`];
+  const examples = exampleQuestions(ledger.currency);
+  const ph = goalPlaceholders(ledger.currency);
+  // A question naming another currency is never sent; the user sees this message at once.
+  const currencyMsg = qTrim ? currencyMismatchMessage(qTrim, ledger.currency) : null;
 
   async function send(kind: 'plan' | 'ask') {
     setBusy(kind); setErr(null);
@@ -101,11 +103,11 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
         <div className="grid gap-4 md:grid-cols-[1fr_1fr_1fr]">
           <label className="block"><span className="label">Save per month (optional)</span>
             <span className="field-ring flex items-center rounded-xl border border-line bg-white pl-3"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={`e.g. ${eg(1000)}`}
+              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={ph.save}
                 value={target} onChange={(e) => setTarget(formatAmountInput(e.target.value))} /></span></label>
           <label className="block"><span className="label">Price of something you're saving for (optional)</span>
             <span className="field-ring flex items-center rounded-xl border border-line bg-white pl-3"><span className="text-muted" aria-hidden>{sym}</span>
-              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={`e.g. ${eg(2000)}`}
+              <input className="no-ring num w-full rounded-xl bg-transparent px-2 py-2.5" type="text" inputMode="numeric" autoComplete="off" placeholder={ph.price}
                 value={pAmt} onChange={(e) => setPAmt(formatAmountInput(e.target.value))} /></span></label>
           <fieldset className="block"><legend className="label">Needed by (optional)</legend>
             <div className="flex gap-2">
@@ -134,15 +136,16 @@ export function SavingsPlan({ ledger, aiConfigured, onShowShared }: { ledger: Le
 
         <div className="border-t border-line pt-6">
           <h3 className="flex items-center gap-2 font-semibold"><MessageCircleQuestion size={18} className="text-accent" aria-hidden /> Ask a question</h3>
-          <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (qTrim && !qGuard && canSend) void send('ask'); }}>
+          <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (qTrim && !qGuard && !currencyMsg && canSend) void send('ask'); }}>
             <label htmlFor="q" className="sr-only">Your question (up to 300 characters)</label>
             <input id="q" className="input min-w-0 flex-1" maxLength={300} placeholder={examples[0]} value={question} onChange={(e) => setQuestion(e.target.value)} />
-            <button type="submit" className="btn btn-primary" disabled={!canSend || busy !== null || !qTrim || !!qGuard}>{busy === 'ask' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Ask</button>
+            <button type="submit" className="btn btn-primary" disabled={!canSend || busy !== null || !qTrim || !!qGuard || !!currencyMsg}>{busy === 'ask' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Ask</button>
           </form>
           <div className="mt-3 flex flex-wrap gap-2">{examples.map((x) => <button key={x} className="chip text-muted hover:border-accent hover:text-ink" onClick={() => setQuestion(x)}>{x}</button>)}</div>
           {sorting && <p className="mt-2 text-sm font-medium text-warm">Waiting for the AI to finish</p>}
           <p className="mt-2 text-xs text-muted">Please don't include shop names or account numbers. Your question is shared together with your totals.</p>
-          {qGuard && <div className="mt-3"><Notice tone="warn" title="We won't send this question">{qGuard}</Notice></div>}
+          {currencyMsg && <div className="mt-3"><Notice tone="warn">{currencyMsg}</Notice></div>}
+          {!currencyMsg && qGuard && <div className="mt-3"><Notice tone="warn" title="We won't send this question">{qGuard}</Notice></div>}
           {err?.kind === 'ask' && <div className="mt-3"><Notice tone="error" action={<button className="btn btn-ghost btn-sm" onClick={() => void send('ask')}><RefreshCw size={14} /> Try again</button>}>{err.msg}</Notice></div>}
           {answer && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 rounded-2xl bg-paper p-5">

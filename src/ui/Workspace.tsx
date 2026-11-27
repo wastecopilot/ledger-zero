@@ -18,6 +18,7 @@ import { clearUiStore, useUiStore } from './store';
 import { clearSessionData } from './sessionData';
 import { useLog } from './useLog';
 import { hasHandoff, takeHandoff } from './handoff';
+import { fetchSample, otherSample, preferredSample, switchLabel, type SampleId } from './samples';
 import type { DeviceState } from './useDevice';
 import type { Ledger } from './useLedger';
 
@@ -35,7 +36,7 @@ export function Workspace({ ledger, device, aiConfigured }: { ledger: Ledger; de
     if (!h) return;
     const done = () => setHanding(false);
     if (h.kind === 'file') void ledger.loadFile(h.file).finally(done);
-    else void fetch('/sample-statement.csv').then((r) => r.text()).then((t) => ledger.loadText('sample-statement.csv', t)).finally(done);
+    else void fetchSample(h.which).then((s) => ledger.loadText(s.name, s.text)).finally(done);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -181,7 +182,8 @@ function UploadStep({ ledger }: { ledger: Ledger }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const read = (f?: File) => { if (f) void ledger.loadFile(f); };
-  async function sample() { const res = await fetch('/sample-statement.csv'); ledger.loadText('sample-statement.csv', await res.text()); }
+  const preferred = preferredSample();
+  async function sample(which: SampleId = preferred) { const s = await fetchSample(which); ledger.loadText(s.name, s.text); }
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="display text-center text-4xl">Let's look at your statement</h1>
@@ -194,6 +196,7 @@ function UploadStep({ ledger }: { ledger: Ledger }) {
         <input ref={input} type="file" accept=".csv,.pdf,text/csv,application/pdf" className="sr-only" aria-label="Choose a bank statement" onChange={(e) => read(e.target.files?.[0])} />
         <button className="btn btn-primary mt-6 px-6" onClick={() => input.current?.click()}><FileText size={17} /> Choose a file</button>
         <p className="mt-4 text-sm"><button className="link font-medium" onClick={() => void sample()}>Try a sample file</button> <span className="text-muted">(made-up transactions)</span></p>
+        <p className="mt-1 text-xs text-muted"><button className="underline underline-offset-2 hover:text-ink" onClick={() => void sample(otherSample(preferred))}>{switchLabel(preferred)}</button> (made-up transactions)</p>
       </div>
       {ledger.busy && !ledger.passwordPrompt && <div className="mt-6 space-y-2" aria-live="polite"><p className="text-center text-sm text-muted">Opening your PDF…</p><div className="skeleton h-3" /></div>}
       {ledger.error && <div className="mt-6"><Notice tone="error">{ledger.error}</Notice>

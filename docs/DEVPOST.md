@@ -43,7 +43,7 @@ The on-device model is small and works best with short prompts, so we sort only 
 
 ## What we are proud of
 
-The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled sample file, 203 of 239 transactions are sorted by rules before any AI is involved. The self-test on the Under the hood page measured <<ADD MEASURED NUMBER>> accuracy and <<ADD MEASURED NUMBER>> per shop on our test laptop.
+The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled dollar sample file, 203 of 239 transactions are sorted by rules before any AI is involved. The self-test on the Under the hood page measured <<ADD MEASURED NUMBER>> accuracy and <<ADD MEASURED NUMBER>> per shop on our test laptop.
 
 ## What we learned
 
@@ -64,7 +64,7 @@ Live URL: https://ledgerzero-09.web.app (no login)
 Source code: https://github.com/wastecopilot/ledger-zero
 
 1. Open the link in desktop Chrome.
-2. Click **Try a sample file** (synthetic data) and then **Analyze my statement**.
+2. Click **Try a sample file** (made-up data: a rupee statement if your browser is set to India, a dollar statement otherwise; the link below it switches) and then **Analyze my statement**.
 3. Watch the banner: Gemini Nano sorts the remaining shops on your laptop and the charts update.
 4. In **Your savings plan**, click **See exactly what**, then **Get my savings plan**.
 5. Open **Under the hood** to see each step, where it ran and how many bytes left the browser.

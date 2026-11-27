@@ -1,3 +1,5 @@
+import type { Currency } from '../core/csv';
+import { formatMoney } from './format';
 import type { Goal } from '../core/packet';
 
 const MAX_DIGITS = 9;
@@ -39,3 +41,17 @@ export function goalFromInputs(target: string, amount: string, ym: string): Goal
 }
 
 export const anyGoalFilled = (...fields: string[]) => fields.some((f) => f.trim() !== '');
+
+/** The Ask box placeholder (first item) and the three example chips, sized for the statement's currency. */
+export function exampleQuestions(currency: Currency): string[] {
+  const n = currency === 'INR' ? [25000, 5000, 200000] : [1200, 300, 5000];
+  const m = (x: number) => formatMoney(x, currency);
+  return [`Can I afford a ${m(n[0])} trip in March?`, `How can I save ${m(n[1])} more a month?`, `How long to build a ${m(n[2])} emergency fund?`];
+}
+
+/** Example values for the goal form (placeholders are never sent). INR uses Indian digit grouping. */
+export function goalPlaceholders(currency: Currency): { save: string; price: string } {
+  const [save, price] = currency === 'INR' ? [5000, 25000] : [500, 1200];
+  const locale = currency === 'INR' ? 'en-IN' : 'en-US';
+  return { save: `e.g. ${save.toLocaleString(locale)}`, price: `e.g. ${price.toLocaleString(locale)}` };
+}
