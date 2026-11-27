@@ -1,8 +1,8 @@
 import { InferenceSource, type Schema } from 'firebase/ai';
 import { validatePacket, type CloudPacket } from '../core/packet';
-import { CloudDisabledError, CloudNotSetUpError, cloudErrorKind } from './errors';
+import { AppCheckExchangeError, CloudDisabledError, CloudNotSetUpError, cloudErrorKind, errorDetails } from './errors';
 import { configStatus } from './env';
-import { getCloudModel, getLocalModel } from './firebase';
+import { checkAppCheck, getCloudModel, getLocalModel } from './firebase';
 import { loadRuntimeConfig } from './remoteConfig';
 import { appendLog, type RanOn } from './routingLog';
 
@@ -56,6 +56,12 @@ export async function runCloud<T>(req: CloudRequest & { packet: CloudPacket; mer
   if (!cfg.cloud_enabled) throw new CloudDisabledError();
   const packet = validatePacket(req.packet, req.merchants); // throws PayloadGuardError, nothing sent
   const parts = requestParts(req, packet);
+  // Stage 1: App Check token exchange. Nothing about the user is sent here; the AI request is not made if it fails.
+  const ac = await checkAppCheck();
+  if (!ac.ok && !ac.skipped) {
+    appendLog({ step: `${req.step} failed at App Check token exchange (${[ac.httpStatus ? `HTTP ${ac.httpStatus}` : '', ac.code].filter(Boolean).join(', ') || 'no details'})`, ranOn: 'in_cloud', latencyMs: 0, bytesOut: 0, dataBytes: 0, kind: 'error' });
+    throw new AppCheckExchangeError(ac.code, ac.httpStatus);
+  }
   const model = getCloudModel(cfg.cloud_model, req.system, req.schema);
   let t0 = performance.now();
   let result;
@@ -67,7 +73,9 @@ export async function runCloud<T>(req: CloudRequest & { packet: CloudPacket; mer
     } catch (e) {
       const kind = cloudErrorKind(e);
       // Logged without raw error text: the step, the failure kind and what was sent.
-      appendLog({ step: `${req.step} (failed: ${kind})`, ranOn: 'in_cloud', latencyMs: Math.round(performance.now() - t0), bytesOut: parts.totalBytes, dataBytes: parts.dataBytes, kind: 'error' });
+      const d = errorDetails(e);
+      // Stage 2: the AI request itself (HTTP status and SDK code only; never tokens or raw text).
+      appendLog({ step: `${req.step} failed at AI request (${[d.httpStatus ? `HTTP ${d.httpStatus}` : '', d.code, kind].filter(Boolean).join(', ')})`, ranOn: 'in_cloud', latencyMs: Math.round(performance.now() - t0), bytesOut: parts.totalBytes, dataBytes: parts.dataBytes, kind: 'error' });
       const transient = kind === 'quota' || kind === 'unavailable' || /\b(429|503)\b/.test(String((e as Error)?.message));
       if (attempt >= 2 || !transient) throw e;
       await new Promise((r) => setTimeout(r, 4000)); // one automatic retry for 429 / 503 only

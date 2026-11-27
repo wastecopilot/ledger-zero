@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2, MessageCircleQuestion, PiggyBank, RefreshCw, Send, WifiOff } from 'lucide-react';
 import { askCoach, ASK_REQUEST, generatePlan, PLAN_REQUEST, type Answer, type Plan } from '../ai/coach';
-import { cloudErrorKind, friendlyError } from '../ai/errors';
+import { appCheckMessage, cloudErrorKind, friendlyError } from '../ai/errors';
 import { configStatus } from '../ai/env';
 import { loadRuntimeConfig } from '../ai/remoteConfig';
 import type { RunResult } from '../ai/run';
@@ -23,7 +23,7 @@ function plain(e: unknown): string {
   if (e instanceof Error && e.name === 'CloudDisabledError') return 'Savings plans are paused right now. Everything else keeps working.';
   setTechError(friendlyError(e));
   switch (cloudErrorKind(e)) {
-    case 'app-check': return "The cloud coach couldn't verify this site just now.";
+    case 'app-check': return appCheckMessage(import.meta.env.DEV);
     case 'quota': return 'The cloud coach is busy right now. Please wait a minute.';
     case 'unavailable': return 'The cloud coach is temporarily unavailable.';
     case 'network': return "We couldn't reach the cloud coach. Check your connection.";

@@ -5,7 +5,7 @@ import { classifyMerchants } from '../ai/categorize';
 import { PLAN_REQUEST } from '../ai/coach';
 import { configStatus } from '../ai/env';
 import { friendlyError } from '../ai/errors';
-import { DEFAULT_CLOUD_MODEL } from '../ai/firebase';
+import { checkAppCheck, DEFAULT_CLOUD_MODEL } from '../ai/firebase';
 import { getRuntimeConfig } from '../ai/remoteConfig';
 import { logTotals } from '../ai/routingLog';
 import { buildPacket } from '../core/packet';
@@ -76,6 +76,7 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
                 <p className="mt-1 text-muted">In-code default: {DEFAULT_CLOUD_MODEL}. Overridable with the Remote Config key cloud_model; cloud_enabled is the kill switch. Remote Config fetch failures fall back to the defaults.</p></details></div>
               <Row k="Cloud kill switch" v={getRuntimeConfig().cloud_enabled ? 'Cloud enabled' : 'Cloud disabled by Remote Config'} ok={getRuntimeConfig().cloud_enabled} />
             </dl>
+            <AppCheckProbe />
             {!cfg.ok && <Notice tone="warn" title="Firebase keys missing, see SETUP.md">AI actions are disabled; rules-based sorting and local analytics still work.</Notice>}
             {techError && <Notice tone="error" title="Last cloud error (technical)">{techError}</Notice>}
           </section>
@@ -103,6 +104,23 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
         <SelfTestLab device={device} aiConfigured={aiConfigured} />
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+/** Requests an App Check token and shows PASS/FAIL with the SDK code and HTTP status. Never shows the token; no AI call. */
+function AppCheckProbe() {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<Awaited<ReturnType<typeof checkAppCheck>> | null>(null);
+  async function run() { setBusy(true); try { setRes(await checkAppCheck()); } finally { setBusy(false); } }
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm">
+      <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void run()}>{busy ? 'Checking…' : 'Check App Check'}</button>
+      {res && (
+        <span role="status" className={`font-semibold ${res.ok ? 'text-accent-dark' : 'text-danger'}`}>
+          {res.ok ? 'PASS: App Check token received' : `FAIL${res.code ? `: ${res.code}` : ''}${res.httpStatus ? ` (HTTP ${res.httpStatus})` : ''}`}
+        </span>
+      )}
     </div>
   );
 }

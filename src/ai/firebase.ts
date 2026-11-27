@@ -2,6 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getToken, initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode, type AI, type GenerativeModel } from 'firebase/ai';
 import { configStatus, firebaseConfig, recaptchaProvider, recaptchaSiteKey } from './env';
+import { errorDetails } from './errors';
 
 /** Default cloud model: stable, non-preview, Spark-plan friendly (see Firebase AI Logic models page). Remote Config key `cloud_model` overrides it. */
 export const DEFAULT_CLOUD_MODEL = 'gemini-3.5-flash-lite';
@@ -93,5 +94,22 @@ export async function initAppCheckAtStart(): Promise<void> {
     await getToken(appCheck);
   } catch (e) {
     console.warn('App Check getToken failed:', e instanceof Error ? e.message : String(e));
+  }
+}
+
+/**
+ * Requests an App Check token and reports only PASS/FAIL with the SDK error code and HTTP status.
+ * The token itself is never returned or logged, and no AI call is made.
+ */
+export async function checkAppCheck(): Promise<{ ok: boolean; skipped?: boolean; code?: string; httpStatus?: number }> {
+  if (!configStatus().ok) return { ok: false, skipped: true, code: 'config-missing' };
+  getFirebase();
+  if (!appCheck) return { ok: false, skipped: true, code: 'app-check-not-configured' };
+  try {
+    const r = await getToken(appCheck, false);
+    return { ok: !!r?.token };
+  } catch (e) {
+    const d = errorDetails(e);
+    return { ok: false, code: d.code, httpStatus: d.httpStatus };
   }
 }
