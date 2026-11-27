@@ -203,7 +203,7 @@ function UploadStep({ ledger }: { ledger: Ledger }) {
             <button className="btn btn-ghost btn-sm" onClick={() => input.current?.click()}>Choose another file</button>
           </div>
         )}</div>}
-      <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><Lock size={13} aria-hidden /> Scanned PDFs and Excel files aren't supported yet. Most banks offer a CSV download.</p>
+      <p className="mt-6 flex items-center justify-center gap-2 text-xs text-muted"><Lock size={13} aria-hidden /> Scanned PDFs and spreadsheet files (.xlsx) aren't supported yet. Most banks offer a CSV download.</p>
     </div>
   );
 }

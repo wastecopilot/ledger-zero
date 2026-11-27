@@ -1,23 +1,69 @@
-## Inspiration
+# Ledger Zero: Devpost submission
 
-Budgeting apps ask you to hand over the most revealing file you own: a bank statement. Every coin you spent, where, and when. We wanted the benefit of an AI money coach without the trade. If the model that reads your transactions lives inside your own browser, the cloud never has to.
+## Project name
+
+Ledger Zero
+
+## Tagline
+
+An AI money coach that never sees your transactions.
+
+## Platform
+
+Web (desktop Chrome)
+
+## The problem
+
+Getting help with money usually starts with uploading a bank statement, the most revealing file most people have. Many people who would benefit most from budgeting help are the least comfortable handing that file to a server.
 
 ## What it does
 
-Ledger Zero is a Chrome web app with the tagline "An AI money coach that never sees your transactions." You drop a bank CSV. Gemini Nano, built into Chrome, sorts every transaction into fourteen categories and spots recurring charges, so you see subscriptions with monthly and yearly cost. A sticky Privacy Meter shows live counters: transactions in the file, sorted on this laptop, transactions uploaded (always 0), bytes sent to the cloud, and cloud calls. When you want advice, you see the exact anonymous packet, such as "Dining: $412 a month": about half a kilobyte of totals, plus fixed instructions that contain nothing about you. You click to send it to Gemini in the cloud. You get a savings plan with dollar amounts and a 30-day schedule, and you can ask questions like "Can I afford a $1,200 trip in March?"
+You drop a bank statement (CSV or text PDF, including password-protected PDFs). It is read inside the browser tab. Built-in rules sort the shops they recognise, and Gemini Nano, the model built into Chrome, sorts the rest on the laptop while the dashboard updates live. You see spending by category, month by month, recurring charges with their yearly cost and an editable transaction list. When you ask for a savings plan, the app sends only anonymous category totals, shows you that exact request first, and Gemini in the cloud writes a plan with concrete moves and a four-week schedule. You can also ask a question such as whether you can afford a trip.
 
 ## How we use Firebase AI Logic
 
-Everything runs through the Firebase AI Logic hybrid SDK. Sorting uses InferenceMode.ONLY_ON_DEVICE with structured JSON output, so it throws rather than ever falling back to the cloud. Coaching uses InferenceMode.ONLY_IN_CLOUD with a Gemini Flash-Lite model and a response schema. We read inferenceSource after every call and show it in a routing log. App Check protects the project, Remote Config provides the model name and a kill switch, and the whole thing runs on the free Spark plan.
+- Sorting uses `getGenerativeModel` with `InferenceMode.ONLY_ON_DEVICE`, English `createOptions` and a JSON `responseConstraint` with the fixed category list (`src/ai/firebase.ts`, `getLocalModel`). It throws rather than falling back to the cloud.
+- Every result is checked: `runLocal` (`src/ai/run.ts`) refuses any answer whose `inferenceSource` is not on-device, and every call is shown in a routing log.
+- The one-time model download starts only from a click via `initializeDeviceModel` (`src/ai/device.ts`).
+- Coaching uses `InferenceMode.ONLY_IN_CLOUD` with a system instruction and a structured `Schema` (`src/ai/coach.ts`). A payload guard (`validatePacket`) runs immediately before every cloud call and only allows fixed category names, whole-number amounts, month labels, counts and goal numbers.
+- App Check protects the project (debug provider in development, reCAPTCHA in production). Remote Config holds the cloud model name and a kill switch. Everything runs on the free Spark plan with the Gemini Developer API.
+
+## How we built it
+
+Vite, React and TypeScript, with pure TypeScript modules for parsing, rules, recurring-charge detection, aggregation and the payload guard. PDFs are read with pdf.js in the browser, using two readers: one that follows table headers, and one that works from positions and the running balance when a statement has no header words. Results are verified against the running balance and the statement summary. Remembered categories and corrections live in IndexedDB on the laptop. Exports (.xlsx spreadsheet and CSV) are built in the browser.
 
 ## Challenges
 
-On-device models are small and single-turn, so we sort only merchants our rules cannot place, in batches of about twenty, validating every answer against an enum and halving batches on failure. The harder challenge was proving privacy rather than claiming it. A single payload guard validates every outbound packet against a strict whitelist and blocks questions that contain long numbers or merchants from your statement. We also built a Lab page that measures real accuracy and speed on the user's own hardware.
+The on-device model is small and works best with short prompts, so we sort only shops the rules cannot place, in small batches, with names, UPI handles and notes as context, and remember answers so nothing is sent twice. Bank PDFs vary a lot; one real layout had no header words in its text at all, which led to the header-free reader. Proving privacy instead of claiming it shaped the routing log, the exact-request viewer and the payload guard.
 
-## Impact
+## What we are proud of
 
-People who most need budgeting help are often the least comfortable sharing their financial data. A coach that works from totals lets them see where money leaks, notably forgotten subscriptions, without trusting a third party with their history.
+The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled sample file, 203 of 239 transactions are sorted by rules before any AI is involved. The self-test on the Under the hood page measured <<ADD MEASURED NUMBER>> accuracy and <<ADD MEASURED NUMBER>> per shop on our test laptop.
 
-## What's next
+## What we learned
 
-More statement formats, offline plan drafting with the on-device model, multi-account views, and a shareable privacy report so anyone can verify what left their machine.
+Hybrid inference works best when each side gets a clear job: the laptop handles everything personal, the cloud handles reasoning over a small, checkable summary. Clear fallbacks (Basic mode, a kill switch, plain error messages) matter as much as the AI itself.
+
+## What is next
+
+More statement layouts, plan drafting on the device when the cloud is unavailable, multi-account views and a shareable privacy report.
+
+## Built with
+
+Firebase AI Logic (Gemini Nano on-device, Gemini Developer API in the cloud), Firebase App Check, Firebase Remote Config, Firebase Hosting, Chrome built-in AI, React, TypeScript, Vite, Tailwind CSS, Framer Motion, Recharts, pdf.js, PapaParse, idb, ExcelJS, Vitest.
+
+## Testing instructions for judges
+
+Live URL: https://ledgerzero-09.web.app (no login)
+
+1. Open the link in desktop Chrome.
+2. Click **Try a sample file** (synthetic data) and then **Analyze my statement**.
+3. Watch the banner: Gemini Nano sorts the remaining shops on your laptop and the charts update.
+4. In **Your savings plan**, click **See exactly what**, then **Get my savings plan**.
+5. Open **Under the hood** to see each step, where it ran and how many bytes left the browser.
+
+Expected: the dashboard appears within a second; the plan arrives in a few seconds with concrete monthly amounts. If Chrome's on-device model is not available on your machine, the app uses Basic mode (rules only) automatically and says so; the savings plan still works.
+
+## Known limits
+
+The PDF reader needs a running-balance column, and scanned PDFs and spreadsheet files (.xlsx) are not supported. Short person-to-person UPI names are hard to classify. On-device AI is English-only and needs desktop Chrome on supported hardware. Not financial advice.

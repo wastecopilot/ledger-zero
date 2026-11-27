@@ -123,7 +123,7 @@ const FAQ: [string, string][] = [
   ['Which browsers work?', 'Chrome on a desktop or laptop computer gives you the on-device AI. Other browsers still get basic sorting with built-in rules and all the charts.'],
   ['Where does my file go?', 'Nowhere. It is read inside this browser tab. When you ask for a savings plan, only category totals (for example, dining per month) are sent, and you can see exactly what before you click.'],
   ['Do you store anything?', 'Only on your own laptop: the categories you corrected, so we remember them next time. You can erase that at any time with "Forget everything on this laptop".'],
-  ['Which files work?', 'CSV exports from most banks and text-based PDF statements, including password-protected ones. Scanned PDFs and Excel files are not supported.'],
+  ['Which files work?', 'CSV exports from most banks and text-based PDF statements, including password-protected ones. Scanned PDFs and spreadsheet files (.xlsx) are not supported.'],
   ['Is this financial advice?', 'No. Ledger Zero gives general, practical suggestions based on your totals. It is not professional financial advice.'],
 ];
 

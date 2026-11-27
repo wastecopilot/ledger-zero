@@ -58,7 +58,7 @@ export function DashboardView({ ledger, aiConfigured, onShowShared }: { ledger: 
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" className="h-4 w-4 accent-[#0f6b5c]" checked={withRaw} onChange={(e) => setWithRaw(e.target.checked)} />Include original bank text</label>
-          <button className="btn btn-primary btn-sm" disabled={busyX} onClick={() => void exportXlsx()}><Download size={15} /> {busyX ? 'Preparing…' : 'Download Excel (.xlsx)'}</button>
+          <button className="btn btn-primary btn-sm" disabled={busyX} onClick={() => void exportXlsx()}><Download size={15} /> {busyX ? 'Preparing…' : 'Download spreadsheet (.xlsx)'}</button>
           <button className="text-sm font-medium text-muted underline underline-offset-2 hover:text-ink" onClick={exportCsv}>Download CSV</button>
           <button className="btn btn-ghost btn-sm" onClick={ledger.reset}><FileUp size={15} /> Load another file</button>
         </div>

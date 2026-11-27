@@ -1,16 +1,14 @@
-# Video script (target 2:40, hard limit 2:45)
+# Video script (under 3:00)
 
-Prep: Chrome with the private AI already prepared, DevTools closed, a self-test already run on `/under-the-hood`, window at 1440x900.
+Only fictional files: the built-in sample (`sample-statement.csv`) and `test-bank-summary-style-protected.pdf` from `test-fixtures/pdf-layout-fixture/` (password `test1234`). Prep: Chrome with Gemini Nano already downloaded, one self-test already run on Under the hood, window 1440x900.
 
 | Time | Shot | Voice-over |
 |---|---|---|
-| 0:00-0:15 | Landing page `/`: hero, laptop-and-cloud illustration, trust chips | "Budgeting apps want your bank statement. Ledger Zero is an AI money coach that never sees your transactions." |
-| 0:15-0:30 | Scroll: How it works, Private by design | "Your laptop does the sorting. The cloud only ever gets category totals, and only when you ask." |
-| 0:30-0:45 | Click "Try a sample file" (say it is made-up data). Review card: "We found ... transactions", green checks | "It reads CSVs and PDFs, even password-protected ones, right in this tab." |
-| 0:45-1:05 | "Analyze my statement", friendly progress, dashboard appears | "Private AI built into Chrome sorts every transaction on this laptop." |
-| 1:05-1:25 | KPIs, Highlights, donut, recurring charges with yearly cost; fix one category pill | "Hidden subscriptions with their yearly cost. Fix a category once and it's remembered locally." |
-| 1:25-1:40 | Click the "Private · nothing uploaded" chip: counters, uploaded 0 | "Transactions uploaded: zero." |
-| 1:40-1:55 | **Airplane-mode moment**: airplane mode on, load another file, analyse; savings plan card shows the friendly offline state | "No connection, and it still works. Only the plan needs the network." |
-| 1:55-2:15 | Airplane mode off. "See exactly what", then "Get my savings plan"; plan cards and four-week list | "This is everything that leaves: half a kilobyte of totals. Gemini writes the plan." |
-| 2:15-2:35 | `/under-the-hood`: routing diagram, routing log (Laptop vs Cloud badges), self-test accuracy. **Network-tab proof**: DevTools > Network, open the AI request payload, only totals | "For the skeptics: every call, where it ran, and the request itself. No merchants, no dates." |
-| 2:35-2:45 | Back to landing, logo | "Ledger Zero. Your money, coached, never exposed." |
+| 0:00-0:15 | Landing page: headline and illustration | "Budgeting help usually starts with uploading your bank statement. Ledger Zero is an AI money coach that never sees your transactions." |
+| 0:15-0:35 | Drop the protected fictional PDF; password box; Review card with green checks | "It reads CSV and PDF statements, even password-protected ones, inside this tab. The password never leaves it." |
+| 0:35-0:55 | Click **Analyze my statement**; dashboard opens; banner "Gemini Nano is sorting N shops…" and charts update | "Rules sort the shops they know. Gemini Nano, built into Chrome, sorts the rest on this laptop, live." |
+| 0:55-1:20 | Cards, category donut, recurring charges with yearly cost; change one category | "Hidden recurring charges with their yearly cost. Fix a category once and it's remembered on this laptop." |
+| 1:20-1:40 | **Airplane-mode moment**: turn on airplane mode, load the sample file, analyze: still works; the savings plan card shows the offline message | "No connection, and it still works. Only the savings plan needs the network." |
+| 1:40-2:10 | Airplane mode off. **See exactly what**: the totals and the full request. Click **Get my savings plan**; plan cards and four weeks | "This is everything that leaves: about half a kilobyte of totals plus fixed instructions. Gemini writes the plan." |
+| 2:10-2:40 | **Under the hood**: routing diagram, routing log rows (on your laptop vs cloud, latency, bytes), self-test result; DevTools Network tab showing the request body contains only totals | "Every step, where it ran and what it sent. No shop names, no dates." |
+| 2:40-2:55 | Back to the landing page | "Ledger Zero: your money, coached, never exposed." |

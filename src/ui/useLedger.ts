@@ -76,7 +76,7 @@ export function useLedger() {
       pdfBytes.current = new Uint8Array(await f.arrayBuffer());
       await tryPdf();
     } else if (/\.(xlsx?|ods)$/i.test(f.name)) {
-      fresh(f.name); setError('Excel files are not supported. Export the statement as CSV, or download a CSV or text PDF from your bank.');
+      fresh(f.name); setError('Spreadsheet files (.xlsx) are not supported. Export the statement as CSV, or download a CSV or text PDF from your bank.');
     } else loadText(f.name, await f.text());
   }, [loadText, tryPdf]);
 
