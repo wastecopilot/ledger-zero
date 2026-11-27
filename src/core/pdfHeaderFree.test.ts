@@ -6,7 +6,7 @@ import { openPdfWith, parseStatementPages, PdfPasswordError, readHeaderFree, UNR
 
 const dir = resolve(process.cwd(), 'test-fixtures', 'pdf-layout-fixture');
 const bytes = (f: string) => new Uint8Array(readFileSync(resolve(dir, f)));
-const exp = JSON.parse(readFileSync(resolve(dir, 'test-sbi-summary-expected.json'), 'utf-8')) as {
+const exp = JSON.parse(readFileSync(resolve(dir, 'test-bank-summary-expected.json'), 'utf-8')) as {
   password: string; broughtForward: string; debitCount: number; creditCount: number; totalDebits: string; totalCredits: string; closingBalance: string;
   rows: { date: string; debit: string | null; credit: string | null; balance: string; narration: string | null }[];
 };
@@ -38,12 +38,12 @@ function checkAgainstExpected(s: ReturnType<typeof parseStatementPages>) {
 
 describe('header-free PDF reader (no header words in the text layer)', () => {
   it('reads the open summary-style statement exactly', async () => {
-    checkAgainstExpected(parseStatementPages(await openPdfWith(lib, bytes('test-sbi-summary-style-open.pdf'))));
+    checkAgainstExpected(parseStatementPages(await openPdfWith(lib, bytes('test-bank-summary-style-open.pdf'))));
   });
   it('protected file needs the password (modal path), then reads the same', async () => {
-    await expect(openPdfWith(lib, bytes('test-sbi-summary-style-protected.pdf'))).rejects.toBeInstanceOf(PdfPasswordError);
-    await expect(openPdfWith(lib, bytes('test-sbi-summary-style-protected.pdf'), 'wrong')).rejects.toMatchObject({ reason: 'wrong' });
-    checkAgainstExpected(parseStatementPages(await openPdfWith(lib, bytes('test-sbi-summary-style-protected.pdf'), exp.password)));
+    await expect(openPdfWith(lib, bytes('test-bank-summary-style-protected.pdf'))).rejects.toBeInstanceOf(PdfPasswordError);
+    await expect(openPdfWith(lib, bytes('test-bank-summary-style-protected.pdf'), 'wrong')).rejects.toMatchObject({ reason: 'wrong' });
+    checkAgainstExpected(parseStatementPages(await openPdfWith(lib, bytes('test-bank-summary-style-protected.pdf'), exp.password)));
   });
   it('is a pure function over text items', () => {
     const it = (str: string, x: number, y: number, w = 30) => ({ str, x, y, w });

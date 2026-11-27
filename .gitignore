@@ -1,6 +1,26 @@
-node_modules
-dist
+# dependencies and build output
+node_modules/
+dist/
+
+# secrets and local config (only .env.example is committed)
 .env*
 !.env.example
-*.log
+
+# real bank statements: never commit
 private/
+
+# Firebase CLI state
+.firebase/
+.firebaserc
+
+# logs
+*.log
+logs/
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

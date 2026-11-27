@@ -10,7 +10,12 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "gen-sample": "tsx scripts/gen-sample.ts",
-    "check:pdf": "tsx scripts/check-pdf.ts"
+    "check:pdf": "tsx scripts/check-pdf.ts",
+    "check:dist": "node scripts/check-dist.mjs",
+    "check:repo": "node scripts/check-repo.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "deploy:dry": "node scripts/deploy.mjs --dry",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.3.0",

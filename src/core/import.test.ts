@@ -17,27 +17,27 @@ const totals = (t: { amount: number }[]) => ({
   spend: r2(-t.filter((x) => x.amount < 0).reduce((a, x) => a + x.amount, 0)),
   income: r2(t.filter((x) => x.amount > 0).reduce((a, x) => a + x.amount, 0)),
 });
-const expected = JSON.parse(text('test-sbi-expected.json'));
+const expected = JSON.parse(text('test-bank-expected.json'));
 
 describe('CSV layouts', () => {
-  it('Chase checking', () => {
-    const r = parseCsv(text('test-chase-style.csv'));
+  it('single Amount column with extra Type/Balance columns', () => {
+    const r = parseCsv(text('test-amount-column-style.csv'));
     expect(r.txns).toHaveLength(184);
     expect(totals(r.txns)).toEqual({ spend: 11878.21, income: 12184.78 });
   });
-  it('Bank of America with summary block', () => {
-    const r = parseCsv(text('test-bofa-style.csv'));
+  it('summary block before the real header', () => {
+    const r = parseCsv(text('test-summary-block-style.csv'));
     expect(r.txns).toHaveLength(184);
     expect(totals(r.txns)).toEqual({ spend: 11878.21, income: 12184.78 });
   });
-  it('Capital One card with Debit/Credit columns', () => {
-    const r = parseCsv(text('test-capitalone-card-style.csv'));
+  it('card export with separate Debit/Credit columns', () => {
+    const r = parseCsv(text('test-card-debit-credit-style.csv'));
     expect(r.txns.filter((t) => t.amount < 0)).toHaveLength(162);
     expect(r.txns.filter((t) => t.amount > 0)).toHaveLength(3);
     expect(r.txns[0].date).toBe('2026-09-01');
   });
-  it('India style, DD/MM/YY detected as day-first', () => {
-    const r = parseCsv(text('test-india-style.csv'));
+  it('Withdrawal/Deposit columns, DD/MM/YY detected as day-first', () => {
+    const r = parseCsv(text('test-withdrawal-deposit-dmy-style.csv'));
     expect(r.dateOrder).toBe('DMY');
     expect(r.txns).toHaveLength(184);
     expect(totals(r.txns)).toEqual({ spend: 11878.21, income: 12184.78 });
@@ -57,7 +57,7 @@ describe('CSV layouts', () => {
   });
 });
 
-async function checkSbi(file: string, password?: string) {
+async function checkBankPdf(file: string, password?: string) {
   const s = parseStatementPages(await openPdfWith(lib, bytes(file), password));
   expect(s.error).toBeUndefined();
   const deb = s.rows.filter((r) => r.debit > 0), cre = s.rows.filter((r) => r.credit > 0);
@@ -74,19 +74,19 @@ async function checkSbi(file: string, password?: string) {
 
 describe('PDF statements', () => {
   it('app-style open PDF passes both validation checks', async () => {
-    const s = await checkSbi('test-sbi-app-style-open.pdf');
+    const s = await checkBankPdf('test-bank-app-style-open.pdf');
     expect(s.checks.balance).toMatchObject({ checked: 42, ok: 42 });
     expect(s.checks.summary).toMatchObject({ found: true, matches: true });
     expect(s.txns.every((t) => /^2026-(09|10)-\d\d$/.test(t.date))).toBe(true);
   });
-  it('app-style protected PDF opens with the password', async () => { await checkSbi('test-sbi-app-style-protected.pdf', 'test1234'); });
+  it('app-style protected PDF opens with the password', async () => { await checkBankPdf('test-bank-app-style-protected.pdf', 'test1234'); });
   it('classic-style protected PDF ("5 Sep" + wrapped year)', async () => {
-    const s = await checkSbi('test-sbi-classic-style-protected.pdf', 'test1234');
+    const s = await checkBankPdf('test-bank-classic-style-protected.pdf', 'test1234');
     expect(s.checks.balance?.ok).toBe(s.checks.balance?.checked);
   });
   it('protected PDFs fail cleanly without or with a wrong password', async () => {
-    await expect(openPdfWith(lib, bytes('test-sbi-app-style-protected.pdf'))).rejects.toMatchObject({ reason: 'need' });
-    await expect(openPdfWith(lib, bytes('test-sbi-classic-style-protected.pdf'), 'nope')).rejects.toBeInstanceOf(PdfPasswordError);
+    await expect(openPdfWith(lib, bytes('test-bank-app-style-protected.pdf'))).rejects.toMatchObject({ reason: 'need' });
+    await expect(openPdfWith(lib, bytes('test-bank-classic-style-protected.pdf'), 'nope')).rejects.toBeInstanceOf(PdfPasswordError);
   });
   it('reports a scanned (no text) PDF', () => {
     expect(parseStatementPages([[], []]).error).toMatch(/scanned picture/);
@@ -108,8 +108,8 @@ describe('UPI normalizer', () => {
     expect(m).toBe(merchant);
     if (cat) expect(ruleCategory(m, -100)).toBe(cat);
   });
-  it('sorts the whole SBI fixture: credits are income, P2P are transfers', async () => {
-    const s = parseStatementPages(await openPdfWith(lib, bytes('test-sbi-app-style-open.pdf')));
+  it('sorts the whole bank PDF fixture: credits are income, P2P are transfers', async () => {
+    const s = parseStatementPages(await openPdfWith(lib, bytes('test-bank-app-style-open.pdf')));
     const cats = s.txns.map((t) => ruleCategory(normalizeMerchant(t.description), t.amount));
     expect(cats.filter((c) => c === 'Transfers').length).toBeGreaterThan(0);
     expect(s.txns.filter((t) => t.amount > 0).every((t) => ['Income', 'Transfers'].includes(ruleCategory(normalizeMerchant(t.description), t.amount)!))).toBe(true);

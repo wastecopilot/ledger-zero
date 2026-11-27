@@ -40,7 +40,7 @@ describe('rules over the whole UPI narration', () => {
     expect(prepareTxns([{ id: 0, date: '2026-10-01', description: d, amount: -100 }])[0].source).toBe('default');
     expect(aiLabel(d, normalizeMerchant(d))).toBe('BLUE DOOR | bluedoor.12@okicici | Tickets');
   });
-  it('single-line SBI rows map to Fees and Interest', () => {
+  it('single-line bank rows map to Fees and Interest', () => {
     const atm = normalizeMerchant('DEBIT ATMCard AMC 400000*0000');
     expect(ruleCategory(atm, -236)).toBe('Fees');
     expect(displayName(normalizeMerchant('INTEREST CREDIT'))).toBe('Interest');
