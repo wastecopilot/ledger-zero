@@ -1,12 +1,13 @@
-const e = import.meta.env;
+// Each variable is read as import.meta.env.VITE_X so Vite inlines only that value.
+// Never use import.meta.env as a whole object: Vite would then inline every VITE_ variable (including the debug token).
 
 export const firebaseConfig = {
-  apiKey: e.VITE_FIREBASE_API_KEY as string | undefined,
-  authDomain: e.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
-  projectId: e.VITE_FIREBASE_PROJECT_ID as string | undefined,
-  storageBucket: e.VITE_FIREBASE_STORAGE_BUCKET as string | undefined,
-  messagingSenderId: e.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
-  appId: e.VITE_FIREBASE_APP_ID as string | undefined,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN as string | undefined,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID as string | undefined,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET as string | undefined,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
 };
 
 const ENV_NAMES: Record<keyof typeof firebaseConfig, string> = {
@@ -19,9 +20,9 @@ const ENV_NAMES: Record<keyof typeof firebaseConfig, string> = {
 };
 
 // The App Check debug token is read only inside the DEV-only branch in firebase.ts (never in production bundles).
-export const recaptchaSiteKey = (e.VITE_RECAPTCHA_SITE_KEY as string | undefined)?.trim() || undefined;
+export const recaptchaSiteKey = (import.meta.env.VITE_RECAPTCHA_SITE_KEY as string | undefined)?.trim() || undefined;
 /** "v3" selects ReCaptchaV3Provider; anything else uses reCAPTCHA Enterprise. */
-export const recaptchaProvider: 'enterprise' | 'v3' = (e.VITE_RECAPTCHA_PROVIDER as string | undefined)?.trim().toLowerCase() === 'v3' ? 'v3' : 'enterprise';
+export const recaptchaProvider: 'enterprise' | 'v3' = (import.meta.env.VITE_RECAPTCHA_PROVIDER as string | undefined)?.trim().toLowerCase() === 'v3' ? 'v3' : 'enterprise';
 
 export interface ConfigStatus {
   /** Firebase web config present: on-device AI (through Firebase AI Logic) can run. */
@@ -36,7 +37,7 @@ export function configStatus(): ConfigStatus {
   const missing = (Object.keys(firebaseConfig) as (keyof typeof firebaseConfig)[])
     .filter((k) => !firebaseConfig[k]?.trim())
     .map((k) => ENV_NAMES[k]);
-  const appCheck: ConfigStatus['appCheck'] = e.DEV ? 'debug' : recaptchaSiteKey ? (recaptchaProvider === 'v3' ? 'recaptcha-v3' : 'recaptcha-enterprise') : 'missing';
+  const appCheck: ConfigStatus['appCheck'] = import.meta.env.DEV ? 'debug' : recaptchaSiteKey ? (recaptchaProvider === 'v3' ? 'recaptcha-v3' : 'recaptcha-enterprise') : 'missing';
   const ok = missing.length === 0;
   return { ok, missing, appCheck, cloudReady: ok && appCheck !== 'missing' };
 }

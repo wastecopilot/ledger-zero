@@ -22,6 +22,10 @@ describe('App Check debug token', () => {
     const between = src.slice(branch, i);
     expect((between.match(/{/g) ?? []).length).toBeGreaterThan((between.match(/}/g) ?? []).length);
   });
+  it('import.meta.env is never used as a whole object (that would inline every VITE_ variable)', () => {
+    const offenders = files(join(process.cwd(), 'src')).filter((p) => /import\.meta\.env(?![.\w])/.test(readFileSync(p, 'utf-8').replace(/\/\/.*$/gm, '')));
+    expect(offenders).toEqual([]);
+  });
   it('production uses reCAPTCHA Enterprise by default and v3 on request', () => {
     const src = readFileSync(join(process.cwd(), 'src/ai/firebase.ts'), 'utf-8');
     expect(src).toMatch(/recaptchaProvider === 'v3' \? new ReCaptchaV3Provider\(recaptchaSiteKey\) : new ReCaptchaEnterpriseProvider\(recaptchaSiteKey\)/);
