@@ -1,6 +1,7 @@
 import { InferenceSource, type Schema } from 'firebase/ai';
 import { validatePacket, type CloudPacket } from '../core/packet';
-import { CloudDisabledError } from './errors';
+import { CloudDisabledError, CloudNotSetUpError, cloudErrorKind } from './errors';
+import { configStatus } from './env';
 import { getCloudModel, getLocalModel } from './firebase';
 import { loadRuntimeConfig } from './remoteConfig';
 import { appendLog, type RanOn } from './routingLog';
@@ -50,13 +51,28 @@ export function requestParts(req: CloudRequest, packet: CloudPacket): RequestPar
  * The payload guard runs here, immediately before sending.
  */
 export async function runCloud<T>(req: CloudRequest & { packet: CloudPacket; merchants: string[]; validate: (raw: unknown) => T }): Promise<RunResult<T>> {
+  if (!configStatus().cloudReady) throw new CloudNotSetUpError();
   const cfg = await loadRuntimeConfig();
   if (!cfg.cloud_enabled) throw new CloudDisabledError();
   const packet = validatePacket(req.packet, req.merchants); // throws PayloadGuardError, nothing sent
   const parts = requestParts(req, packet);
   const model = getCloudModel(cfg.cloud_model, req.system, req.schema);
-  const t0 = performance.now();
-  const result = await model.generateContent(parts.prompt);
+  let t0 = performance.now();
+  let result;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      t0 = performance.now();
+      result = await model.generateContent(parts.prompt);
+      break;
+    } catch (e) {
+      const kind = cloudErrorKind(e);
+      // Logged without raw error text: the step, the failure kind and what was sent.
+      appendLog({ step: `${req.step} (failed: ${kind})`, ranOn: 'in_cloud', latencyMs: Math.round(performance.now() - t0), bytesOut: parts.totalBytes, dataBytes: parts.dataBytes, kind: 'error' });
+      const transient = kind === 'quota' || kind === 'unavailable' || /\b(429|503)\b/.test(String((e as Error)?.message));
+      if (attempt >= 2 || !transient) throw e;
+      await new Promise((r) => setTimeout(r, 4000)); // one automatic retry for 429 / 503 only
+    }
+  }
   const latencyMs = Math.round(performance.now() - t0);
   const src = toRanOn(result.response.inferenceSource);
   const data = req.validate(parseJson(result.response.text()));

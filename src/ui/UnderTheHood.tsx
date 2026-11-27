@@ -70,7 +70,7 @@ export function UnderTheHood({ ledger, device, aiConfigured }: { ledger: Ledger;
             <DevicePanel device={device} aiConfigured={aiConfigured} />
             <dl className="space-y-2 border-t border-line pt-4 text-sm">
               <Row k="Firebase config" v={cfg.missing.length ? `Missing: ${cfg.missing.join(', ')}` : 'All 6 values present'} ok={!cfg.missing.length} />
-              <Row k="App Check" v={{ 'debug-token': 'Debug token set (dev)', recaptcha: 'reCAPTCHA Enterprise', 'debug-token-will-be-printed': 'Debug mode: token printed in the console', missing: 'Not configured' }[cfg.appCheck]} ok={cfg.appCheck !== 'missing'} />
+              <Row k="App Check" v={{ debug: 'Debug provider (development build)', 'recaptcha-enterprise': 'reCAPTCHA Enterprise', 'recaptcha-v3': 'reCAPTCHA v3', missing: 'Not configured: cloud coach disabled on this deployment' }[cfg.appCheck]} ok={cfg.appCheck !== 'missing'} />
               <Row k="Cloud model" v={getRuntimeConfig().cloud_model} ok />
               <div><details className="text-sm"><summary className="cursor-pointer text-muted">Details</summary>
                 <p className="mt-1 text-muted">In-code default: {DEFAULT_CLOUD_MODEL}. Overridable with the Remote Config key cloud_model; cloud_enabled is the kill switch. Remote Config fetch failures fall back to the defaults.</p></details></div>

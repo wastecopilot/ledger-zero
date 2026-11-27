@@ -18,19 +18,25 @@ const ENV_NAMES: Record<keyof typeof firebaseConfig, string> = {
   appId: 'VITE_FIREBASE_APP_ID',
 };
 
-export const appCheckDebugToken = (e.VITE_APPCHECK_DEBUG_TOKEN as string | undefined) || undefined;
-export const recaptchaSiteKey = (e.VITE_RECAPTCHA_SITE_KEY as string | undefined) || undefined;
+// The App Check debug token is read only inside the DEV-only branch in firebase.ts (never in production bundles).
+export const recaptchaSiteKey = (e.VITE_RECAPTCHA_SITE_KEY as string | undefined)?.trim() || undefined;
+/** "v3" selects ReCaptchaV3Provider; anything else uses reCAPTCHA Enterprise. */
+export const recaptchaProvider: 'enterprise' | 'v3' = (e.VITE_RECAPTCHA_PROVIDER as string | undefined)?.trim().toLowerCase() === 'v3' ? 'v3' : 'enterprise';
 
 export interface ConfigStatus {
+  /** Firebase web config present: on-device AI (through Firebase AI Logic) can run. */
   ok: boolean;
   missing: string[];
-  appCheck: 'debug-token' | 'recaptcha' | 'debug-token-will-be-printed' | 'missing';
+  appCheck: 'debug' | 'recaptcha-enterprise' | 'recaptcha-v3' | 'missing';
+  /** App Check available too: the cloud coach can be used. */
+  cloudReady: boolean;
 }
 
 export function configStatus(): ConfigStatus {
   const missing = (Object.keys(firebaseConfig) as (keyof typeof firebaseConfig)[])
     .filter((k) => !firebaseConfig[k]?.trim())
     .map((k) => ENV_NAMES[k]);
-  const appCheck = appCheckDebugToken ? 'debug-token' : recaptchaSiteKey ? 'recaptcha' : e.DEV ? 'debug-token-will-be-printed' : 'missing';
-  return { ok: missing.length === 0 && appCheck !== 'missing', missing, appCheck };
+  const appCheck: ConfigStatus['appCheck'] = e.DEV ? 'debug' : recaptchaSiteKey ? (recaptchaProvider === 'v3' ? 'recaptcha-v3' : 'recaptcha-enterprise') : 'missing';
+  const ok = missing.length === 0;
+  return { ok, missing, appCheck, cloudReady: ok && appCheck !== 'missing' };
 }

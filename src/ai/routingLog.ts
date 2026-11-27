@@ -1,7 +1,7 @@
 export type RanOn = 'on_device' | 'in_cloud';
 /** bytesOut = whole request; dataBytes = the part that is your (anonymous) totals; the rest is fixed instructions + schema. */
 /** kind 'timing' = a measured on-device step (availability check, model init, session create) that is not a prompt call. */
-export interface LogEntry { time: number; step: string; ranOn: RanOn; latencyMs: number; bytesOut: number; dataBytes: number; kind?: 'call' | 'timing' }
+export interface LogEntry { time: number; step: string; ranOn: RanOn; latencyMs: number; bytesOut: number; dataBytes: number; kind?: 'call' | 'timing' | 'error' }
 
 let entries: LogEntry[] = [];
 const listeners = new Set<() => void>();
