@@ -8,6 +8,11 @@ Ledger Zero
 
 An AI money coach that never sees your transactions.
 
+## Links
+
+Live app: https://ledgerzero-09.web.app
+Source code: https://github.com/wastecopilot/ledger-zero
+
 ## Platform
 
 Web (desktop Chrome)
@@ -55,6 +60,8 @@ Firebase AI Logic (Gemini Nano on-device, Gemini Developer API in the cloud), Fi
 ## Testing instructions for judges
 
 Live URL: https://ledgerzero-09.web.app (no login)
+
+Source code: https://github.com/wastecopilot/ledger-zero
 
 1. Open the link in desktop Chrome.
 2. Click **Try a sample file** (synthetic data) and then **Analyze my statement**.

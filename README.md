@@ -10,6 +10,8 @@ A bank statement is the most revealing file most people own, yet budgeting help 
 
 Live: **https://ledgerzero-09.web.app** (no login, free)
 
+Source code: https://github.com/wastecopilot/ledger-zero
+
 30-second test on desktop Chrome:
 
 1. Open the link and click **Try a sample file** (a synthetic, made-up statement).
