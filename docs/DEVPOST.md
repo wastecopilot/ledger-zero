@@ -23,13 +23,15 @@ Web (desktop Chrome)
 
 ## The problem
 
-Getting help with money usually starts with uploading a bank statement, the most revealing file most people have. Many people who would benefit most from budgeting help are the least comfortable handing that file to a server.
+Getting help with money usually starts with uploading a bank statement, the most revealing file most people have. Some people who would benefit from budgeting help are not comfortable handing that file to a server.
 
-In India, where UPI is the everyday way to pay, a statement shows exactly who you pay, how often and how much. Many budgeting and statement-analysis tools ask you to upload the whole file, so the people who most want help often decline. Ledger Zero is for anyone who has a bank statement as a CSV or PDF, wants a savings plan, and does not want to upload it. We built and tested the readers on an Indian bank PDF layout and on common US-style CSV exports.
+In India, where UPI is the everyday way to pay, a statement shows exactly who you pay, how often and how much. Many budgeting and statement-analysis tools ask you to upload the whole file, so some people never try them. Ledger Zero is for anyone who has a bank statement as a CSV or PDF, wants a savings plan, and does not want to upload it. We built and tested the readers on an Indian bank PDF layout and on common US-style CSV exports.
 
 ## What it does
 
 You drop a bank statement (CSV or text PDF, including password-protected PDFs). It is read inside the browser tab. Built-in rules sort the shops they recognise, and Gemini Nano, the model built into Chrome, sorts the rest on the laptop while the dashboard updates live. You see spending by category, month by month, recurring charges with their yearly cost and an editable transaction list. When you ask for a savings plan, the app sends only anonymous category totals, shows you that exact request first, and Gemini in the cloud writes a plan with concrete moves and a four-week schedule. You can also ask a question such as whether you can afford a trip.
+
+Reading and sorting run on the device and need no internet connection; only the savings plan and questions need the cloud. A privacy chip at the top always shows what has left your laptop: "Private · nothing uploaded" at first, and "Private · only totals shared" after you ask for a plan.
 
 ## How we use Firebase AI Logic
 
@@ -51,7 +53,7 @@ The on-device model is small and works best with short prompts, so we sort only 
 
 ## What we are proud of
 
-The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled dollar sample (239 transactions), rules place 203 before any AI is involved, and Gemini Nano handles the ambiguous rest. The built-in self-test on the Under the hood page (40 labelled shops, Gemini Nano with no rules pre-pass) measured 92.5% accuracy (37 of 40) and about 1.9 seconds per shop on our test laptop.
+The dashboard opens immediately and fills in as the on-device model works, and the only cloud request is one the user can read in full before sending. On the bundled dollar sample (239 transactions), rules place 203 before any AI is involved, and Gemini Nano handles the ambiguous rest. The built-in self-test on the Under the hood page (40 labelled shops, Gemini Nano with no rules pre-pass) measured 92.5% accuracy (37 of 40) and about 1.9 seconds per shop on our test laptop. In the demo, sorting sent 0 bytes off the laptop, and the savings plan request carried 538 bytes of category totals, both visible in the routing log.
 
 ## What we learned
 
@@ -72,7 +74,7 @@ Live URL: https://ledgerzero-09.web.app (no login)
 Source code: https://github.com/wastecopilot/ledger-zero
 
 1. Open the link in desktop Chrome.
-2. Click **Try a sample file** (made-up data: a rupee statement if your browser is set to India, a dollar statement otherwise; the link below it switches) and then **Analyze my statement**.
+2. Click **Try a sample file** (made-up data: a rupee statement if your browser is set to India, a dollar statement otherwise; the link below it switches). If the page asks, press **Analyze my statement**.
 3. Watch the banner: Gemini Nano sorts the remaining shops on your laptop and the charts update.
 4. In **Your savings plan**, click **See exactly what**, then **Get my savings plan**.
 5. Open **Under the hood** to see each step, where it ran and how many bytes left the browser.
