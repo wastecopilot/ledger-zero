@@ -4,7 +4,7 @@ import { normalizeMerchant } from './merchant';
 import { prepareTxns } from './pipeline';
 import { aiLabel, narrationRule, ruleCategory } from './rules';
 
-const upi = (name: string, handle: string, note: string) => `WDL TFR UPI/DR/123456789012/${name}/HDFC/${handle}/${note} 0012345678901 AT 01234 SAMPLEPURA`;
+const upi = (name: string, handle: string, note: string) => `WDL TFR UPI/DR/123456789012/${name}/XYZB/${handle}/${note} 0012345678901 AT 01234 SAMPLEPURA`;
 
 describe('rules over the whole UPI narration', () => {
   it.each([
@@ -19,12 +19,12 @@ describe('rules over the whole UPI narration', () => {
     ['note milk', upi('NANDINI', 'n@ok', 'milk'), 'Groceries'],
     ['note Recu', upi('SOME SERVICE', 's@ok', 'Recurring'), 'Subscriptions'],
     ['note Refu', upi('SOME SHOP', 's@ok', 'Refund'), 'Income'],
-    ['amazonaws', upi('AMAZON WEB SERVICES', 'amazonaws@icici', 'x'), 'Subscriptions'],
-    ['AWS', upi('AWS INDIA', 'aws.in@hdfc', 'x'), 'Subscriptions'],
+    ['amazonaws', upi('AMAZON WEB SERVICES', 'amazonaws@upi', 'x'), 'Subscriptions'],
+    ['AWS', upi('AWS INDIA', 'aws.in@upi', 'x'), 'Subscriptions'],
     ['googleclou', upi('GOOGLECLOU', 'gc@okaxis', 'x'), 'Subscriptions'],
     ['zepto', upi('KIRANAKART TECHNOLOG', 'zepto@ybl', 'x'), 'Groceries'],
     ['starbazaar', upi('TRENT HYPERMARKET', 'starbazaar.1@ok', 'x'), 'Groceries'],
-    ['handle more.', upi('MORE RETAIL', 'more.63132@hdfc', 'curd'), 'Groceries'],
+    ['handle more.', upi('MORE RETAIL', 'more.63132@upi', 'curd'), 'Groceries'],
     ['keyword in the handle', upi('BUNDL TECHNOLOGIE', 'swiggy@yesb', 'Order'), 'Dining'],
   ])('%s', (_label, desc, cat) => {
     expect(narrationRule(desc, -100)).toBe(cat);
@@ -36,9 +36,9 @@ describe('rules over the whole UPI narration', () => {
     expect(prepareTxns([{ id: 0, date: '2026-10-01', description: upi('SHOP', 's@ok', 'Refund'), amount: 50 }])[0].category).toBe('Income');
   });
   it('unknown shops go to the AI with name, handle and note', () => {
-    const d = upi('BLUE DOOR', 'bluedoor.12@okicici', 'Tickets');
+    const d = upi('BLUE DOOR', 'bluedoor.12@okupi', 'Tickets');
     expect(prepareTxns([{ id: 0, date: '2026-10-01', description: d, amount: -100 }])[0].source).toBe('default');
-    expect(aiLabel(d, normalizeMerchant(d))).toBe('BLUE DOOR | bluedoor.12@okicici | Tickets');
+    expect(aiLabel(d, normalizeMerchant(d))).toBe('BLUE DOOR | bluedoor.12@okupi | Tickets');
   });
   it('single-line bank rows map to Fees and Interest', () => {
     const atm = normalizeMerchant('DEBIT ATMCard AMC 400000*0000');

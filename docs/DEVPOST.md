@@ -31,7 +31,7 @@ In India, where UPI is the everyday way to pay, a statement shows exactly who yo
 
 You drop a bank statement (CSV or text PDF, including password-protected PDFs). It is read inside the browser tab. Built-in rules sort the shops they recognise, and Gemini Nano, the model built into Chrome, sorts the rest on the laptop while the dashboard updates live. You see spending by category, month by month, recurring charges with their yearly cost and an editable transaction list. When you ask for a savings plan, the app sends only anonymous category totals, shows you that exact request first, and Gemini in the cloud writes a plan with concrete moves and a four-week schedule. You can also ask a question such as whether you can afford a trip.
 
-Reading and sorting run on the device and need no internet connection; only the savings plan and questions need the cloud. A privacy chip at the top always shows what has left your laptop: "Private · nothing uploaded" at first, and "Private · only totals shared" after you ask for a plan.
+Once the page is loaded, reading a CSV and sorting run on the device with no internet connection; only the savings plan and questions need the cloud. A privacy chip at the top always shows what has left your laptop: "Private · nothing uploaded" at first, and "Private · only totals shared" after you ask for a plan.
 
 ## How we use Firebase AI Logic
 
@@ -74,7 +74,7 @@ Live URL: https://ledgerzero-09.web.app (no login)
 Source code: https://github.com/wastecopilot/ledger-zero
 
 1. Open the link in desktop Chrome.
-2. Click **Try a sample file** (made-up data: a rupee statement if your browser is set to India, a dollar statement otherwise; the link below it switches). If the page asks, press **Analyze my statement**.
+2. Click **Try a sample file** (made-up data: a rupee statement if your browser is set to India, a dollar statement otherwise; the link below it switches), then press **Analyze my statement**.
 3. Watch the banner: Gemini Nano sorts the remaining shops on your laptop and the charts update.
 4. In **Your savings plan**, click **See exactly what**, then **Get my savings plan**.
 5. Open **Under the hood** to see each step, where it ran and how many bytes left the browser.

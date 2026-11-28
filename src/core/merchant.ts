@@ -4,7 +4,7 @@ const PREFIX = /^(WDL TFR|DEP TFR|POS|DEBIT|CHECKCARD|CHECK CARD|PURCHASE|ACH|VI
 const WRAPPER = /^(SQ|TST|SP|PAYPAL|PP|PYPL)\s*\*\s*/;
 
 /**
- * Indian UPI narration, e.g. "WDL TFR UPI/DR/842873467889/PVR CINEMAS/ICIC/pvr@icici/Tickets 0012345678901 AT 01234 SAMPLEPURA".
+ * Indian UPI narration, e.g. "WDL TFR UPI/DR/842873467889/PVR CINEMAS/XYZB/pvr@upi/Tickets 0012345678901 AT 01234 SAMPLEPURA".
  * Returns "PVR CINEMAS (pvr)"; a 10-digit phone handle becomes "(UPI P2P)"; null if not UPI.
  */
 export function normalizeUpi(desc: string): string | null {
